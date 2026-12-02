@@ -1,0 +1,2 @@
+// Kişisel imzalama ayarları. Local.xcconfig git dışıdır; örnek için Local.xcconfig.example.
+#include? "Local.xcconfig"

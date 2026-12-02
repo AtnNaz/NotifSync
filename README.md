@@ -57,13 +57,20 @@ xcodegen generate
 open NotifSync.xcodeproj
 ```
 
-1. Xcode'da **NotifSync** hedefi › Signing & Capabilities › Team: kendi Apple ID'nizi (Personal Team) seçin.
-   Bundle ID başkasıyla çakışırsa `com.atnnaz.notifsync` değerini değiştirin.
-2. iPhone'u kabloyla bağlayıp ▶︎ ile çalıştırın. İlk seferde iPhone'da
-   Ayarlar › Genel › VPN ve Cihaz Yönetimi'nden geliştiriciye güvenin.
-3. Uygulama Bluetooth ve bildirim izni ister: ikisine de izin verin.
+1. Team ID'nizi ayarlayın: `cp Local.xcconfig.example Local.xcconfig` yapın ve içine kendi Team ID'nizi yazın
+   (Xcode › Settings › Accounts'ta görünür). Bu dosya git'e gitmez.
+   Bundle ID başkasıyla çakışırsa `project.yml` içindeki `com.atnnaz.notifsync` değerini değiştirin.
+2. iPhone'u bir kez kabloyla bağlayıp Xcode'da eşleştirin. Sonrasında aynı Wi‑Fi'dayken kablosuz kurulur.
+3. Kurmak için:
 
-**Ücretsiz Apple hesabı:** Uygulamanın imzası 7 günde bir sona erer. Haftada bir Xcode'dan tekrar ▶︎ ile yükleyin
+   ```bash
+   ./install.sh
+   ```
+
+   İlk seferde iPhone'da Ayarlar › Genel › VPN ve Cihaz Yönetimi'nden geliştiriciye güvenin.
+4. Uygulama Bluetooth ve bildirim izni ister: ikisine de izin verin.
+
+**Ücretsiz Apple hesabı:** Uygulamanın imzası 7 günde bir sona erer. Haftada bir `./install.sh` çalıştırın
 (veriler silinmez).
 
 **Önemli:** Uygulamayı uygulama değiştiriciden yukarı kaydırıp **kapatmayın**. Kapatırsanız iOS arka planda

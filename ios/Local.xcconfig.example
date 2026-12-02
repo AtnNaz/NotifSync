@@ -1,0 +1,2 @@
+// Bu dosyayı Local.xcconfig olarak kopyalayıp kendi Team ID değerinizi yazın.
+DEVELOPMENT_TEAM = XXXXXXXXXX

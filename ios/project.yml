@@ -6,14 +6,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    # Xcode > Signing & Capabilities'ten kendi Personal Team'inizi seçin.
-    DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
 targets:
   NotifSync:
     type: application
     platform: iOS
     sources: [NotifSync]
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.atnnaz.notifsync
