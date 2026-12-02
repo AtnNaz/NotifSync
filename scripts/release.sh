@@ -33,6 +33,7 @@ APK="$ROOT/android/app/build/outputs/apk/release/NotifSync-$VERSION.apk"
 cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
 git tag -a "v$VERSION" -m "NotifSync $VERSION"
-git push -q origin HEAD "v$VERSION"
+# SSH anahtarı gerekmesin diye gh'nin GitHub girişi kullanılır.
+git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -q origin HEAD "v$VERSION"
 gh release create "v$VERSION" "$APK" --title "NotifSync $VERSION" --notes "$NOTES"
 echo "Yayınlandı: v$VERSION"
