@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** BLE'yi arka planda ayakta tutan ön plan servisi. */
@@ -51,7 +52,8 @@ class BleSyncService : Service() {
             ContextCompat.RECEIVER_EXPORTED,
         )
         scope.launch {
-            SyncEngine.status.collectLatest { list ->
+            SyncEngine.status.combine(SyncEngine.language) { list, _ -> list }.collectLatest { list ->
+                createChannel()
                 val connected = list.count { it.connected }
                 getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildStatus(connected))
             }
@@ -98,7 +100,7 @@ class BleSyncService : Service() {
 
     private fun createChannel() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Senkron durumu", NotificationManager.IMPORTANCE_MIN)
+            NotificationChannel(CHANNEL, SyncEngine.prefs.strings.serviceChannel, NotificationManager.IMPORTANCE_MIN)
         )
     }
 
@@ -106,10 +108,11 @@ class BleSyncService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
+        val s = SyncEngine.prefs.strings
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sync)
-            .setContentTitle("NotifSync çalışıyor")
-            .setContentText(if (connected == 0) "Bağlı cihaz yok" else "$connected cihaz bağlı")
+            .setContentTitle(s.serviceRunning)
+            .setContentText(if (connected == 0) s.noneConnected else s.nConnected.format(connected))
             .setOngoing(true)
             .setContentIntent(open)
             .setPriority(NotificationCompat.PRIORITY_MIN)

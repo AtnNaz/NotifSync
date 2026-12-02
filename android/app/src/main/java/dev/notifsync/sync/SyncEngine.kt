@@ -61,6 +61,16 @@ object SyncEngine {
 
     val deviceId: String get() = prefs.deviceId
 
+    private val _language = MutableStateFlow("")
+    /** Dil değişince artar; servis bildirimi bunu dinler. */
+    val language: StateFlow<String> = _language
+
+    fun setLanguage(lang: String) {
+        prefs.language = lang
+        mirror.updateChannel()
+        _language.value = lang
+    }
+
     // ---- Yerel olaylar ----
 
     /** Bu cihazda yakalanan bildirim/silme: bilinen tüm eşlerin kuyruğuna. */

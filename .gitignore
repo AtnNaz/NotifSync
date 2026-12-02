@@ -24,3 +24,5 @@ xcuserdata/
 # Editors
 .vscode/
 ios/Local.xcconfig
+android/keystore.properties
+android/keystore/

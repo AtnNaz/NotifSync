@@ -5,47 +5,52 @@ struct ContentView: View {
     @ObservedObject var history: History
     @AppStorage("syncDismiss") private var syncDismiss = false
     @AppStorage("deviceName") private var deviceName = ""
+    @AppStorage("language") private var language = L10n.systemDefault
+
+    private var s: Strings { L10n.of(language) }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text(ble.stateText)
+                    Text(s.bluetoothState(ble.state))
                     if ble.peers.isEmpty {
-                        Text("Android cihazda NotifSync açıkken yakına getirin. İlk bağlantıda eşleştirme isteğini onaylayın.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                        Text(s.devicesEmpty).font(.footnote).foregroundStyle(.secondary)
                     }
                     ForEach(ble.peers) { p in
                         HStack {
                             Circle().fill(p.connected ? .green : .gray).frame(width: 10, height: 10)
-                            Text(p.name)
+                            Text(p.name ?? s.androidDevice)
                             Spacer()
-                            Text(p.connected ? "Bağlı" : "Bekleniyor").foregroundStyle(.secondary)
+                            Text(p.connected ? s.connected : s.waiting).foregroundStyle(.secondary)
                         }
                         .swipeActions {
-                            Button("Unut", role: .destructive) { ble.forget(p.id) }
+                            Button(s.forget, role: .destructive) { ble.forget(p.id) }
                         }
                     }
                 } header: {
-                    Text("Cihazlar")
+                    Text(s.devices)
                 } footer: {
-                    Text("Bir cihazı tamamen kaldırmak için Ayarlar › Bluetooth'tan da unutun.")
+                    Text(s.devicesFooter)
                 }
 
-                Section("Ayarlar") {
-                    TextField("Bu iPhone'un adı", text: $deviceName)
+                Section(s.settings) {
+                    TextField(s.deviceName, text: $deviceName)
+                    Picker(s.language, selection: $language) {
+                        Text("Türkçe").tag("tr")
+                        Text("English").tag("en")
+                    }
                     Toggle(isOn: $syncDismiss) {
                         VStack(alignment: .leading) {
-                            Text("Silme senkronu")
-                            Text("Burada kaydırıp kapattığın bildirim Android'de de kalkar.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                            Text(s.syncDismiss)
+                            Text(s.syncDismissHint).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 }
 
                 Section {
                     if history.items.isEmpty {
-                        Text("Henüz bildirim gelmedi.").foregroundStyle(.secondary)
+                        Text(s.historyEmpty).foregroundStyle(.secondary)
                     }
                     ForEach(history.items) { item in
                         VStack(alignment: .leading, spacing: 2) {
@@ -61,12 +66,16 @@ struct ContentView: View {
                     }
                 } header: {
                     HStack {
-                        Text("Geçmiş")
+                        Text(s.history)
                         Spacer()
                         if !history.items.isEmpty {
-                            Button("Temizle") { history.clear() }.font(.caption)
+                            Button(s.clear) { history.clear() }.font(.caption)
                         }
                     }
+                }
+
+                Section(s.about) {
+                    AboutView(s: s)
                 }
             }
             .navigationTitle("NotifSync")

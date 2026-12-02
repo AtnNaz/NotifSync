@@ -21,9 +21,14 @@ import dev.notifsync.ui.MainActivity
 class MirrorNotifier(private val context: Context) {
 
     init {
+        updateChannel()
+    }
+
+    /** Kanal adı seçili dile göre güncellenir (aynı id ile tekrar oluşturmak sadece adı değiştirir). */
+    fun updateChannel() {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Diğer cihazlardan gelenler", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CHANNEL, SyncEngine.prefs.strings.mirrorChannel, NotificationManager.IMPORTANCE_HIGH)
         )
     }
 

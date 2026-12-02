@@ -2,6 +2,7 @@ package dev.notifsync
 
 import android.content.Context
 import android.os.Build
+import java.util.Locale
 import kotlin.random.Random
 
 class Prefs(context: Context) {
@@ -20,6 +21,18 @@ class Prefs(context: Context) {
     var syncDismiss: Boolean
         get() = sp.getBoolean("syncDismiss", false)
         set(v) = sp.edit().putBoolean("syncDismiss", v).apply()
+
+    /** "tr" ya da "en". İlk açılışta sistem diline göre önerilir. */
+    var language: String
+        get() = sp.getString("language", null) ?: if (Locale.getDefault().language == "tr") "tr" else "en"
+        set(v) = sp.edit().putString("language", v).apply()
+
+    val strings: Strings get() = L10n.of(language)
+
+    /** Kurulum ekranı tamamlandı mı. */
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", false)
+        set(v) = sp.edit().putBoolean("onboarded", v).apply()
 
     var excludedPackages: Set<String>
         get() = sp.getStringSet("excluded", emptySet())!!.toSet()

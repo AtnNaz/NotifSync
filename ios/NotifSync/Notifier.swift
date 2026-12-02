@@ -10,13 +10,26 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// Kullanıcı bildirimi kaydırıp kapatınca çağrılır (src, key).
     var onDismiss: ((String, String) -> Void)?
 
-    func setup() {
+    /// Uygulama her açıldığında: delegate ve kategori. İzin istemez.
+    func configure() {
         center.delegate = self
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.category, actions: [], intentIdentifiers: [],
                                    options: [.customDismissAction])
         ])
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    func requestPermission(_ done: @escaping (Bool) -> Void = { _ in }) {
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in
+            DispatchQueue.main.async { done(ok) }
+        }
+    }
+
+    func isAuthorized(_ done: @escaping (Bool) -> Void) {
+        center.getNotificationSettings { settings in
+            let ok = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+            DispatchQueue.main.async { done(ok) }
+        }
     }
 
     static func identifier(src: String, key: String) -> String { "\(src)|\(key)" }

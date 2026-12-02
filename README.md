@@ -1,5 +1,11 @@
 # NotifSync
 
+> **English:** NotifSync syncs notifications between Android phones/tablets (incl. HarmonyOS 4.x) and an iPhone
+> over Bluetooth Low Energy — no server, no internet. Android devices share notifications with each other and with
+> the iPhone; the iPhone only receives (iOS doesn't let apps read other apps' notifications). The apps are available
+> in English and Turkish. Download the Android APK from [Releases](https://github.com/AtnNaz/NotifSync/releases);
+> the iOS app is built from source with Xcode.
+
 Android telefon, HarmonyOS tablet ve iPhone arasında bildirimleri **Bluetooth Low Energy (BLE)** üzerinden senkronlar.
 Sunucu yok, internet yok, bildirimler cihazlarınızdan dışarı çıkmaz.
 
@@ -15,10 +21,21 @@ Sunucu yok, internet yok, bildirimler cihazlarınızdan dışarı çıkmaz.
   (24 saat ya da cihaz başına 500 bildirime kadar).
 - İlk bağlantıda cihazlar Bluetooth ile eşleşir. Eşleşmemiş cihazlar bildirimleri okuyamaz.
 - **Silme senkronu** (isteğe bağlı, varsayılan kapalı): bir cihazda kapatılan bildirim diğerlerinden de kalkar.
+- İlk açılışta kurulum ekranı; **Türkçe** ve **İngilizce** dil seçeneği.
+- Android'de uygulama içinden **güncelleme kontrolü**: GitHub Releases'taki yeni sürümü indirip kurar.
+  İnternet sadece bunun için kullanılır; bildirimler internete gitmez.
 
 Protokol ayrıntıları: [docs/protocol.md](docs/protocol.md)
 
 ## Android / HarmonyOS 4.x (`android/`)
+
+### Hazır APK ile kurulum
+
+[Releases](https://github.com/AtnNaz/NotifSync/releases) sayfasından son `NotifSync-x.y.z.apk` dosyasını indirip
+cihazda açın (bilinmeyen kaynaklardan yüklemeye izin vermeniz gerekir). Sonraki sürümler için uygulamada
+**Hakkında › Güncellemeleri kontrol et**'e basmanız yeterli.
+
+### Kaynaktan derleme
 
 Gereken: Android SDK (platform 37.2: `sdkmanager "platforms;android-37.2"`). JDK olarak Android Studio'nun JBR'si kullanılabilir.
 
@@ -28,7 +45,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`. Geliştirme sürümünün adı "NotifSync (dev)" olur ve
+Releases'tan kurulan sürümle yan yana durabilir.
 
 Cihaza yükleme (USB hata ayıklama açık olmalı):
 
@@ -36,7 +54,7 @@ Cihaza yükleme (USB hata ayıklama açık olmalı):
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Uygulamayı açınca **Kurulum** kartındaki üç maddeyi tamamlayın:
+Uygulama ilk açılışta dil, cihaz adı ve izinler için bir kurulum ekranı gösterir. Şu üç izin gerekli:
 1. Bildirim erişimi
 2. Bluetooth ve bildirim izinleri
 3. Pil optimizasyonundan muaf tutma
@@ -90,6 +108,23 @@ xcodebuild test -project NotifSync.xcodeproj -scheme NotifSync \
 2. Birkaç saniye içinde iki cihaz birbirini bulur ve ikisinde de **eşleştirme isteği** çıkar: onaylayın.
 3. iPhone'da NotifSync'i açın. iPhone her iki Android'i de bulur ve her biri için eşleştirme ister: onaylayın.
 4. Android'de **Test bildirimi gönder**'e basın. Bildirim diğer Android'de ve iPhone'da görünmelidir.
+
+## Yeni sürüm yayınlama
+
+Android sürümleri `android/keystore/` altındaki anahtarla imzalanır. Anahtar ve şifresi (`android/keystore.properties`)
+git'e gönderilmez. **İkisini de güvenli bir yere yedekleyin:** kaybolursa yeni sürümler eski kurulumların üzerine
+yüklenemez.
+
+```bash
+scripts/release.sh 1.1.0 "Bu sürümdeki değişiklikler"
+```
+
+Betik sürüm numarasını artırır, testleri çalıştırır, imzalı APK'yı derler, `v1.1.0` etiketini push'lar ve APK'yı
+GitHub Release olarak yayınlar. Android uygulamaları yeni sürümü "Güncellemeleri kontrol et" ile bulur.
+
+## Geliştirici
+
+Ali Toprak Naz · [github.com/AtnNaz](https://github.com/AtnNaz)
 
 ## Bilinen sınırlar
 

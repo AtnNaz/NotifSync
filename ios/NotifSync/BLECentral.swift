@@ -5,7 +5,7 @@ import os
 /// Arayüzde gösterilen eş durumu.
 struct PeerState: Identifiable, Equatable {
     let id: UUID          // iOS'un çevre birimi kimliği
-    var name: String
+    var name: String?
     var connected: Bool
 }
 
@@ -15,7 +15,8 @@ final class BLECentral: NSObject, ObservableObject {
     static let shared = BLECentral()
 
     @Published private(set) var peers: [PeerState] = []
-    @Published private(set) var stateText = "Başlatılıyor…"
+    @Published private(set) var state: CBManagerState = .unknown
+    var started: Bool { central != nil }
 
     private let log = Logger(subsystem: "notifsync", category: "ble")
     private var central: CBCentralManager!
@@ -106,9 +107,9 @@ final class BLECentral: NSObject, ObservableObject {
         let n = names
         peers = conns.values.map {
             PeerState(id: $0.peripheral.identifier,
-                      name: n[$0.peripheral.identifier.uuidString] ?? "Android cihaz",
+                      name: n[$0.peripheral.identifier.uuidString],
                       connected: $0.ready)
-        }.sorted { $0.name < $1.name }
+        }.sorted { ($0.name ?? "") < ($1.name ?? "") }
     }
 
     // MARK: - Gönderme
@@ -182,16 +183,10 @@ extension BLECentral: CBCentralManagerDelegate {
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        switch central.state {
-        case .poweredOn:
-            stateText = "Bluetooth açık"
+        state = central.state
+        if central.state == .poweredOn {
             reconnectKnown()
-        case .poweredOff: stateText = "Bluetooth kapalı"
-        case .unauthorized: stateText = "Bluetooth izni verilmedi (Ayarlar › NotifSync)"
-        case .unsupported: stateText = "Bu cihaz BLE desteklemiyor"
-        default: stateText = "Bluetooth hazırlanıyor…"
-        }
-        if central.state != .poweredOn {
+        } else {
             conns.values.forEach { $0.reset() }
             publish()
         }

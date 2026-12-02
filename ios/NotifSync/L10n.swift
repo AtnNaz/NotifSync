@@ -1,0 +1,114 @@
+import Foundation
+import CoreBluetooth
+
+/// Uygulama içi metinler. Dil kurulum ekranında ya da ayarlardan seçilir ("language": "tr" / "en").
+struct Strings {
+    let next, back, start, grant, granted: String
+    let chooseLanguage: String
+    let welcomeTitle, welcomeBody: String
+    let welcomeBullets: [String]
+    let deviceName, deviceNameHint: String
+    let permsTitle, permsBody, permBluetooth, permNotifications, permsMissing, openSettings: String
+    let doneTitle, doneBody, keepOpen: String
+    let devices, devicesEmpty, devicesFooter, connected, waiting, forget, androidDevice: String
+    let settings, language, syncDismiss, syncDismissHint: String
+    let history, historyEmpty, clear: String
+    let about, developer, version: String
+    let btOn, btOff, btUnauthorized, btUnsupported, btStarting: String
+
+    func bluetoothState(_ state: CBManagerState) -> String {
+        switch state {
+        case .poweredOn: return btOn
+        case .poweredOff: return btOff
+        case .unauthorized: return btUnauthorized
+        case .unsupported: return btUnsupported
+        default: return btStarting
+        }
+    }
+}
+
+enum L10n {
+    static let developer = "Ali Toprak Naz"
+    static let github = URL(string: "https://github.com/AtnNaz")!
+
+    static let tr = Strings(
+        next: "Devam", back: "Geri", start: "Başla", grant: "İzin ver", granted: "Verildi",
+        chooseLanguage: "Dil seçin / Choose language",
+        welcomeTitle: "NotifSync'e hoş geldiniz",
+        welcomeBody: "Android telefon ve tabletinizdeki bildirimler Bluetooth ile bu iPhone'a gelir. Sunucu ve internet gerekmez.",
+        welcomeBullets: [
+            "Android cihazlarınızda NotifSync kurulu ve açık olmalı.",
+            "Cihazlar uzaktayken gelen bildirimler bekletilir, yan yana gelince iletilir.",
+            "iOS kısıtı nedeniyle iPhone bildirimleri Android'e gönderilemez.",
+        ],
+        deviceName: "Bu iPhone'un adı",
+        deviceNameHint: "Android cihazlarda bu adla görünür.",
+        permsTitle: "İzinler",
+        permsBody: "Bildirimleri alıp gösterebilmek için iki izin gerekli:",
+        permBluetooth: "Bluetooth",
+        permNotifications: "Bildirimler",
+        permsMissing: "Eksik izin var. Ayarlar'dan da verebilirsiniz.",
+        openSettings: "Ayarları aç",
+        doneTitle: "Hazır",
+        doneBody: "Android cihazlarınızı yakına getirin. Her biri için çıkan eşleştirme isteğini onaylayın.",
+        keepOpen: "Uygulamayı uygulama değiştiriciden kaydırıp kapatmayın; kapatırsanız arka planda bildirim gelmez.",
+        devices: "Cihazlar",
+        devicesEmpty: "Android cihazda NotifSync açıkken yakına getirin. İlk bağlantıda eşleştirme isteğini onaylayın.",
+        devicesFooter: "Bir cihazı tamamen kaldırmak için Ayarlar › Bluetooth'tan da unutun.",
+        connected: "Bağlı", waiting: "Bekleniyor", forget: "Unut", androidDevice: "Android cihaz",
+        settings: "Ayarlar", language: "Dil",
+        syncDismiss: "Silme senkronu",
+        syncDismissHint: "Burada kaydırıp kapattığın bildirim Android'de de kalkar.",
+        history: "Geçmiş", historyEmpty: "Henüz bildirim gelmedi.", clear: "Temizle",
+        about: "Hakkında", developer: "Geliştirici", version: "Sürüm",
+        btOn: "Bluetooth açık", btOff: "Bluetooth kapalı",
+        btUnauthorized: "Bluetooth izni verilmedi (Ayarlar › NotifSync)",
+        btUnsupported: "Bu cihaz BLE desteklemiyor", btStarting: "Bluetooth hazırlanıyor…"
+    )
+
+    static let en = Strings(
+        next: "Next", back: "Back", start: "Start", grant: "Allow", granted: "Allowed",
+        chooseLanguage: "Dil seçin / Choose language",
+        welcomeTitle: "Welcome to NotifSync",
+        welcomeBody: "Notifications from your Android phone and tablet arrive on this iPhone over Bluetooth. No server or internet needed.",
+        welcomeBullets: [
+            "NotifSync must be installed and open on your Android devices.",
+            "Notifications received while devices are apart are queued and delivered when they are close again.",
+            "Due to iOS restrictions, iPhone notifications cannot be sent to Android.",
+        ],
+        deviceName: "This iPhone's name",
+        deviceNameHint: "Shown with this name on your Android devices.",
+        permsTitle: "Permissions",
+        permsBody: "Two permissions are needed to receive and show notifications:",
+        permBluetooth: "Bluetooth",
+        permNotifications: "Notifications",
+        permsMissing: "Some permissions are missing. You can also grant them in Settings.",
+        openSettings: "Open Settings",
+        doneTitle: "All set",
+        doneBody: "Bring your Android devices close. Accept the pairing request for each of them.",
+        keepOpen: "Don't swipe the app away in the app switcher; if you do, notifications stop arriving in the background.",
+        devices: "Devices",
+        devicesEmpty: "Bring an Android device with NotifSync open close by. Accept the pairing request on first connection.",
+        devicesFooter: "To remove a device completely, also forget it in Settings › Bluetooth.",
+        connected: "Connected", waiting: "Waiting", forget: "Forget", androidDevice: "Android device",
+        settings: "Settings", language: "Language",
+        syncDismiss: "Dismiss sync",
+        syncDismissHint: "A notification you swipe away here is removed on Android too.",
+        history: "History", historyEmpty: "No notifications yet.", clear: "Clear",
+        about: "About", developer: "Developer", version: "Version",
+        btOn: "Bluetooth on", btOff: "Bluetooth off",
+        btUnauthorized: "Bluetooth permission denied (Settings › NotifSync)",
+        btUnsupported: "This device doesn't support BLE", btStarting: "Starting Bluetooth…"
+    )
+
+    static func of(_ language: String) -> Strings { language == "en" ? en : tr }
+
+    /// İlk açılışta önerilen dil: sistem Türkçe ise Türkçe, değilse İngilizce.
+    static var systemDefault: String {
+        Locale.preferredLanguages.first?.hasPrefix("tr") == true ? "tr" : "en"
+    }
+
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    }
+}
