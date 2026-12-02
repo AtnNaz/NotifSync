@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# iOS / Xcode
+ios/NotifSync.xcodeproj/
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Editors
+.vscode/

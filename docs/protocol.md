@@ -1,0 +1,51 @@
+# NotifSync BLE Protokolü (v1)
+
+## Roller
+- **Android (telefon, tablet):** Her zaman GATT server (peripheral) olarak reklam yapar.
+  İki Android arasında `deviceId`'si sözlük sırasına göre **küçük** olan, büyük olana central olarak bağlanır.
+- **iPhone:** Sadece central. Bulduğu her Android'e bağlanır, sadece bildirim alır.
+
+## GATT
+| Ad      | UUID                                   | Özellik                         | İzin                 |
+|---------|----------------------------------------|---------------------------------|----------------------|
+| Servis  | `7a1e0001-5c3b-4f8e-9d2a-6b1c0e4f9a10` |                                 |                      |
+| `TX`    | `7a1e0002-5c3b-4f8e-9d2a-6b1c0e4f9a10` | notify (peripheral → central)   | şifreli (CCCD dahil) |
+| `RX`    | `7a1e0003-5c3b-4f8e-9d2a-6b1c0e4f9a10` | write, write without response   | şifreli              |
+| `INFO`  | `7a1e0004-5c3b-4f8e-9d2a-6b1c0e4f9a10` | read                            | açık                 |
+
+- TX'in CCCD'si şifreli olduğu için ilk abonelikte işletim sistemi **eşleştirme (pairing)** ister.
+  Eşleşmemiş cihazlar bildirim okuyamaz ve yazamaz.
+- `INFO` içeriği: `{"id":"<deviceId>","name":"<cihaz adı>","platform":"android"}`
+- Reklam: servis UUID'si. Tarama yanıtında (scan response) servis verisi olarak `deviceId`'nin 8 baytı bulunur.
+  Android central bunu, hangi tarafın bağlanacağına karar vermek için kullanır.
+- `deviceId`: ilk açılışta üretilen 8 rastgele bayt, 16 karakter küçük harf hex.
+
+## Çerçeve (frame)
+Her GATT değeri (notify ya da write) bir çerçevedir. Sayılar big-endian'dır:
+
+```
+[msgId u32][seq u16][total u16][payload ...]
+```
+- Bir mesajın UTF-8 JSON baytları `(maxFrame - 8)` boyutunda parçalara bölünür.
+  `maxFrame` = notify için `MTU - 3`, iOS yazmaları için `maximumWriteValueLength`.
+- `msgId` her mesaj için rastgeledir. Alıcı aynı `msgId`'nin `0..total-1` parçalarını birleştirir.
+  60 saniyede tamamlanmayan yarım mesajlar atılır.
+
+## Mesajlar (JSON)
+Tüm mesajlarda `v: 1` ve `type` alanı vardır.
+
+| type      | Yön                         | Alanlar                                                          |
+|-----------|-----------------------------|------------------------------------------------------------------|
+| `hello`   | central → peripheral (RX)   | `src`, `name`, `platform` (`android` / `ios`)                     |
+| `notif`   | kaynak → herkes             | `id`, `src`, `srcName`, `key`, `pkg`, `appName`, `title`, `text`, `ts` |
+| `remove`  | kaynak → herkes             | `id`, `src`, `key`                                               |
+| `dismiss` | yansıtan → kaynak           | `id`, `src` (kapatan cihaz), `key` (kaynaktaki bildirim anahtarı) |
+| `ack`     | alıcı → gönderen            | `id`                                                             |
+
+- `key`: kaynak cihazdaki bildirimin anahtarı. Yansıtılan bildirimin kimliği `src + "|" + key` olur.
+  Aynı kimlikle gelen yeni `notif` eskisinin yerine geçer (güncelleme).
+- `notif`, `remove` ve `dismiss` mesajları alınınca `ack` döndürülür. Gönderen, `ack` gelene kadar mesajı
+  eş başına **outbox**'ta tutar ve yeniden bağlanınca tekrar gönderir. Outbox'taki mesajlar 24 saat sonra silinir,
+  eş başına en fazla 500 mesaj tutulur.
+- Alıcı, son gördüğü `src|id` çiftlerini tutar; tekrar gelen mesajı işlemez ama yine `ack` döndürür.
+- `remove` ve `dismiss` sadece **silme senkronu** ayarı açıksa gönderilir (varsayılan: kapalı).
