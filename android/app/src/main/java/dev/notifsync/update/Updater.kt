@@ -120,6 +120,21 @@ object Updater {
         )
     }
 
+    /**
+     * Sürüm notlarında "**Türkçe**" / "**English**" başlıkları varsa sadece seçili dilin bölümünü döner.
+     * Markdown kalın işaretleri kaldırılır.
+     */
+    fun localizedNotes(body: String, language: String): String {
+        val heading = if (language == "en") "**English**" else "**Türkçe**"
+        val start = body.indexOf(heading)
+        val text = if (start < 0) body else {
+            val rest = body.substring(start + heading.length)
+            val next = Regex("""\n\*\*[^*\n]+\*\*""").find(rest)
+            if (next == null) rest else rest.substring(0, next.range.first)
+        }
+        return text.replace("**", "").trim()
+    }
+
     /** "1.10.0" > "1.9.2". Sayı olmayan ekler (ör. "-debug") yok sayılır. */
     fun compareVersions(a: String, b: String): Int {
         fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }

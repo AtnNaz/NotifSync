@@ -449,9 +449,8 @@ class MainActivity : ComponentActivity() {
             }
             is UpdateState.Available -> {
                 Text(s.updateAvailable.format(st.release.version), fontWeight = FontWeight.Bold)
-                if (st.release.notes.isNotEmpty()) {
-                    Text(st.release.notes.take(500), style = MaterialTheme.typography.bodySmall)
-                }
+                val notes = Updater.localizedNotes(st.release.notes, language.value)
+                if (notes.isNotEmpty()) Text(notes.take(500), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { install(st.release) }) { Text(s.updateInstall) }
                     TextButton(onClick = { state = UpdateState.Idle }) { Text(s.later) }
