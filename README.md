@@ -27,6 +27,24 @@ Sunucu yok, internet yok, bildirimler cihazlarınızdan dışarı çıkmaz.
 
 Protokol ayrıntıları: [docs/protocol.md](docs/protocol.md)
 
+## Ekran görüntüleri / Screenshots
+
+**Android**
+
+<p>
+  <img src="docs/screenshots/android-1-language.png" width="220" alt="Android: dil seçimi">
+  <img src="docs/screenshots/android-2-done.png" width="220" alt="Android: kurulum tamam">
+  <img src="docs/screenshots/android-3-main.png" width="220" alt="Android: ana ekran">
+</p>
+
+**iPhone**
+
+<p>
+  <img src="docs/screenshots/ios-1-language.png" width="220" alt="iPhone: dil seçimi">
+  <img src="docs/screenshots/ios-2-welcome.png" width="220" alt="iPhone: hoş geldiniz">
+  <img src="docs/screenshots/ios-3-done.png" width="220" alt="iPhone: kurulum tamam">
+</p>
+
 ## Android / HarmonyOS 4.x (`android/`)
 
 ### Hazır APK ile kurulum
