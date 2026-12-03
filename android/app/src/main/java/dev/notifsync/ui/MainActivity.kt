@@ -29,7 +29,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -376,6 +379,31 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun PeersSection(s: Strings, peers: List<PeerStatus>) {
+        var dialTarget by remember { mutableStateOf<PeerStatus?>(null) }
+        dialTarget?.let { target ->
+            var number by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { dialTarget = null },
+                title = { Text(s.callFromDevice.format(target.peer.name)) },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = number, onValueChange = { number = it }, singleLine = true,
+                            label = { Text(s.phoneNumber) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        )
+                        Text(s.callFromPhoneHint, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = number.any { it.isDigit() },
+                        onClick = { SyncEngine.dial(target.peer.id, number.trim()); dialTarget = null },
+                    ) { Text(s.call) }
+                },
+                dismissButton = { TextButton(onClick = { dialTarget = null }) { Text(s.later) } },
+            )
+        }
         Section(s.devices) {
             if (peers.isEmpty()) Text(s.noDevices, style = MaterialTheme.typography.bodySmall)
             peers.forEachIndexed { i, p ->
@@ -391,6 +419,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (p.connected && p.peer.platform == "android") {
+                        TextButton(onClick = { dialTarget = p }) { Text(s.call) }
                         TextButton(onClick = { SyncEngine.ring(p.peer.id, true) }) { Text(s.ring) }
                     }
                     TextButton(onClick = { SyncEngine.forgetPeer(p.peer.id) }) { Text(s.forget) }

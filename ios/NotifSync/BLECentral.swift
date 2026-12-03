@@ -196,6 +196,14 @@ final class BLECentral: NSObject, ObservableObject {
         send(Msg(type: MsgType.ring, id: Msg.newId(), src: deviceId, srcName: UIDeviceName.current, action: "start"), to: c)
     }
 
+    /// Android telefon bu numarayı arar ve hoparlöre alır.
+    func dial(_ id: UUID, number: String) -> Bool {
+        guard let c = conns[id], c.ready else { return false }
+        send(Msg(type: MsgType.callAction, id: Msg.newId(), src: deviceId, key: Msg.newId(),
+                 text: number, action: CallCommand.dial), to: c)
+        return true
+    }
+
     /// Bağlıysa tek bir Android'e gönderir; bağlı değilse false.
     @discardableResult
     private func sendTo(_ src: String, _ msg: Msg) -> Bool {

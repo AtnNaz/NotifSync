@@ -16,6 +16,7 @@ import dev.notifsync.device.BatteryMonitor
 import dev.notifsync.device.Ringer
 import dev.notifsync.mirror.Icons
 import dev.notifsync.proto.BatteryState
+import dev.notifsync.proto.CallCommand
 import dev.notifsync.mirror.MirrorNotifier
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
@@ -137,6 +138,15 @@ object SyncEngine {
         Msg(
             type = MsgType.RING, id = Msg.newId(), src = deviceId, srcName = prefs.deviceName,
             action = if (start) "start" else "stop",
+        ),
+    )
+
+    /** Bağlı Android telefon bu numarayı arar ve hoparlöre alır. */
+    fun dial(peerId: String, number: String) = sendLive(
+        peerId,
+        Msg(
+            type = MsgType.CALL_ACTION, id = Msg.newId(), src = deviceId, key = Msg.newId(),
+            action = CallCommand.DIAL, text = number,
         ),
     )
 

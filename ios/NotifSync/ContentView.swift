@@ -6,6 +6,7 @@ struct ContentView: View {
     @AppStorage("syncDismiss") private var syncDismiss = false
     @AppStorage("relayCalls") private var relayCalls = true
     @AppStorage("leftBehind") private var leftBehind = true
+    @State private var showDial = false
     @AppStorage("deviceName") private var deviceName = ""
     @AppStorage("language") private var language = L10n.systemDefault
 
@@ -108,6 +109,13 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("NotifSync")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showDial = true } label: { Image(systemName: "phone.fill") }
+                        .accessibilityLabel(s.callTitle)
+                }
+            }
+            .sheet(isPresented: $showDial) { DialView(ble: ble, s: s) }
             .onChange(of: language) { _, _ in Notifier.shared.configure() } // bildirim düğme dilleri
         }
     }

@@ -19,6 +19,7 @@ struct Strings {
     let missedCall, callBack, reply, send, replyPlaceholder, sendFailed: String
     let batteryLow, batteryFull, ring: String
     let leftBehind, leftBehindHint, leftBehindTitle, leftBehindBody: String
+    let callTitle, phoneNumber, pickContact, callVia, callFromPhone, callFromPhoneHint, noPhoneConnected, recent, close: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -77,7 +78,11 @@ enum L10n {
         leftBehind: "Geride kalma uyarısı",
         leftBehindHint: "Android cihazla bağlantı 1,5 dakikadan uzun koparsa uyarır; telefonu bir yerde unutmuş olabilirsin.",
         leftBehindTitle: "%@ geride kaldı",
-        leftBehindBody: "Bluetooth menzilinden çıktı. Yanına almayı unutma."
+        leftBehindBody: "Bluetooth menzilinden çıktı. Yanına almayı unutma.",
+        callTitle: "Telefondan ara", phoneNumber: "Telefon numarası", pickContact: "Kişilerden seç",
+        callVia: "Arayan cihaz", callFromPhone: "Telefondan ara",
+        callFromPhoneHint: "Android telefon bu numarayı arar ve hoparlöre alır.",
+        noPhoneConnected: "Bağlı Android telefon yok.", recent: "Son aramalar", close: "Kapat"
     )
 
     static let en = Strings(
@@ -122,7 +127,11 @@ enum L10n {
         leftBehind: "Left-behind alert",
         leftBehindHint: "Alerts you if the Android device stays disconnected for over 1.5 minutes; you may have left it somewhere.",
         leftBehindTitle: "%@ left behind",
-        leftBehindBody: "It's out of Bluetooth range. Don't forget to take it with you."
+        leftBehindBody: "It's out of Bluetooth range. Don't forget to take it with you.",
+        callTitle: "Call from phone", phoneNumber: "Phone number", pickContact: "Pick a contact",
+        callVia: "Calling device", callFromPhone: "Call from phone",
+        callFromPhoneHint: "The Android phone dials this number and puts it on speaker.",
+        noPhoneConnected: "No Android phone connected.", recent: "Recent", close: "Close"
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }
