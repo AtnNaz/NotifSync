@@ -26,3 +26,4 @@ xcuserdata/
 ios/Local.xcconfig
 android/keystore.properties
 android/keystore/
+ios/build-*/

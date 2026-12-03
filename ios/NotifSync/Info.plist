@@ -27,9 +27,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Android cihazlarınızdan gelen bildirimleri almak için Bluetooth kullanılır.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Arama ekranı için gerekir; NotifSync mikrofonu kullanmaz, konuşma Android telefonda yapılır.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>
+		<string>voip</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

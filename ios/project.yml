@@ -34,6 +34,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [bluetooth-central, voip]
+        NSMicrophoneUsageDescription: "Arama ekranı için gerekir; NotifSync mikrofonu kullanmaz, konuşma Android telefonda yapılır."
         NSBluetoothAlwaysUsageDescription: "Android cihazlarınızdan gelen bildirimleri almak için Bluetooth kullanılır."
   NotifSyncTests:
     type: bundle.unit-test

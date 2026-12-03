@@ -11,6 +11,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if UserDefaults.standard.bool(forKey: "onboarded") {
             BLECentral.shared.start()
         }
+        #if DEBUG
+        // Simülatörde arama ekranı testi: `simctl launch ... -callkitTest`
+        if ProcessInfo.processInfo.arguments.contains("-callkitTest") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                CallManager.shared.handleAlarm(Msg(type: MsgType.alarm, id: "t", src: "test", srcName: "Test",
+                                                   key: "k", title: "Sayaç", state: "start"))
+            }
+        }
+        #endif
         return true
     }
 }
