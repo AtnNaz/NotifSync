@@ -45,6 +45,8 @@ object CallRelay {
     private var rejectedRemotely = false
     /** "Geri ara" ile başlattığımız giden arama açılınca hoparlöre alınacak. */
     private var outgoingSpeaker = false
+    /** Her arama bitişinde artar; eski aramadan kalan gecikmeli hoparlör denemeleri yeni aramaya karışmaz. */
+    private var callGeneration = 0
 
     fun permissions(): Array<String> = arrayOf(
         Manifest.permission.READ_PHONE_STATE,
@@ -126,6 +128,7 @@ object CallRelay {
                 }
                 rejectedRemotely = false
                 outgoingSpeaker = false
+                callGeneration++
                 restoreAudio()
                 callId = null
                 number = null
@@ -147,7 +150,22 @@ object CallRelay {
         // Arama ses yolunun kurulmasını bekle, sonra hoparlöre al.
         handler.postDelayed({ enableSpeaker() }, 800)
         handler.postDelayed({ if (!speakerOn()) speakerViaNotificationAction() }, 2000)
+        // Giden aramada karşı taraf açınca ses yolu yeniden kurulabilir: bir kez daha kontrol et.
+        val gen = callGeneration
+        handler.postDelayed({ ensureSpeaker(gen) }, 6000)
+        handler.postDelayed({ ensureSpeaker(gen) }, 15000)
     }
+
+    private fun ensureSpeaker(gen: Int) {
+        if (gen != callGeneration || !offhook() || speakerOn()) return
+        Log.i(TAG, "hoparlör kapanmış, yeniden açılıyor")
+        enableSpeaker()
+        handler.postDelayed({ if (offhook() && !speakerOn()) speakerViaNotificationAction() }, 1000)
+    }
+
+    private fun offhook(): Boolean = runCatching {
+        app.getSystemService(TelecomManager::class.java).isInCall
+    }.getOrDefault(false)
 
     /** Cevapsız aramayı kuyruğa alınan bir mesajla gönder (iPhone uzaktaysa sonra ulaşır). */
     private fun reportMissed(name: String?, num: String?) {
@@ -199,8 +217,10 @@ object CallRelay {
         }
         Log.i(TAG, "geri aranıyor")
         outgoingSpeaker = true
+        // Hoparlörü Telecom'un kendisine açtır: arama başlarken ses yolu doğrudan hoparlör olur.
+        val extras = Bundle().apply { putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, true) }
         runCatching {
-            app.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", num, null), Bundle())
+            app.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", num, null), extras)
         }.onFailure {
             outgoingSpeaker = false
             Log.w(TAG, "aranamadı", it)
