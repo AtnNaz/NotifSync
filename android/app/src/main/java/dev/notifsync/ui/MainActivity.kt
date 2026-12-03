@@ -64,6 +64,7 @@ import androidx.core.content.ContextCompat
 import dev.notifsync.L10n
 import dev.notifsync.Strings
 import dev.notifsync.ble.BleSyncService
+import dev.notifsync.call.CallRelay
 import dev.notifsync.capture.NotificationCaptureService
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
@@ -265,6 +266,10 @@ class MainActivity : ComponentActivity() {
         PermRow(s, s.permListener, listener) { openListenerSettings() }
         PermRow(s, s.permRuntime, runtime) { requestPerms.launch(runtimePerms()) }
         PermRow(s, s.permBattery, battery) { askBattery() }
+        if (CallRelay.hasTelephony(this)) {
+            val calls = remember(tick) { CallRelay.granted(this) }
+            PermRow(s, s.permCalls, calls) { requestPerms.launch(CallRelay.permissions()) }
+        }
         if (!(listener && runtime && battery)) {
             Text(s.permsMissing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
@@ -351,6 +356,20 @@ class MainActivity : ComponentActivity() {
                 }
                 Switch(checked = dismiss, onCheckedChange = { dismiss = it; SyncEngine.prefs.syncDismiss = it })
             }
+            var calls by remember { mutableStateOf(SyncEngine.prefs.relayCalls) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.relayCalls)
+                    Text(s.relayCallsHint, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = calls, onCheckedChange = { calls = it; SyncEngine.prefs.relayCalls = it })
+            }
+            val callsGranted = remember(resumeTick.intValue) { CallRelay.granted(this@MainActivity) }
+            if (calls && CallRelay.hasTelephony(this@MainActivity) && !callsGranted) {
+                TextButton(onClick = { requestPerms.launch(CallRelay.permissions()) }) {
+                    Text("${s.grant}: ${s.permCalls}")
+                }
+            }
             Text("${s.idLabel}: ${SyncEngine.deviceId}", style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -366,9 +385,13 @@ class MainActivity : ComponentActivity() {
                         Text("${p.peer.name} (${if (p.peer.platform == "ios") "iPhone" else "Android"})")
                         Text(
                             (if (p.connected) s.connected else s.notConnected) +
+                                (p.battery?.let { " · %$it" + if (p.charging) " ⚡" else "" } ?: "") +
                                 if (p.pending > 0) " · " + s.pending.format(p.pending) else "",
                             style = MaterialTheme.typography.bodySmall,
                         )
+                    }
+                    if (p.connected && p.peer.platform == "android") {
+                        TextButton(onClick = { SyncEngine.ring(p.peer.id, true) }) { Text(s.ring) }
                     }
                     TextButton(onClick = { SyncEngine.forgetPeer(p.peer.id) }) { Text(s.forget) }
                 }

@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("onboarded", false)
         set(v) = sp.edit().putBoolean("onboarded", v).apply()
 
+    /** Gelen aramaları diğer cihazlara ilet / diğer cihazlardan gelen aramaları göster. */
+    var relayCalls: Boolean
+        get() = sp.getBoolean("relayCalls", true)
+        set(v) = sp.edit().putBoolean("relayCalls", v).apply()
+
     var excludedPackages: Set<String>
         get() = sp.getStringSet("excluded", emptySet())!!.toSet()
         set(v) = sp.edit().putStringSet("excluded", v).apply()

@@ -41,11 +41,40 @@ Tüm mesajlarda `v: 1` ve `type` alanı vardır.
 | `remove`  | kaynak → herkes             | `id`, `src`, `key`                                               |
 | `dismiss` | yansıtan → kaynak           | `id`, `src` (kapatan cihaz), `key` (kaynaktaki bildirim anahtarı) |
 | `ack`     | alıcı → gönderen            | `id`                                                             |
+| `call`    | kaynak → bağlı herkes       | `id`, `src`, `srcName`, `key` (arama kimliği), `title` (arayan adı), `text` (numara), `state` (`ringing` / `answered` / `ended`), `ts` |
+| `callaction` | alıcı → kaynak           | `id`, `src`, `key`, `action` (`answer` / `reject` / `dial`), `text` (`dial` için numara) |
+| `icon`    | kaynak → alıcı              | `pkg`, `data` (base64 PNG, 96 px)                                |
+| `missed`  | kaynak → herkes             | `id`, `src`, `srcName`, `key`, `title` (ad), `text` (numara), `ts` |
+| `reply`   | alıcı → kaynak              | `id`, `src` (cevaplayan), `key` (kaynaktaki bildirim), `text` (cevap) |
+| `battery` | kaynak → bağlı herkes       | `id`, `src`, `srcName`, `level` (%), `state` (`charging` / `discharging` / `full`), `action` (`low` / `full` uyarısı) |
+| `ring`    | herhangi → hedef Android    | `id`, `src`, `srcName`, `action` (`start` / `stop`)              |
 
 - `key`: kaynak cihazdaki bildirimin anahtarı. Yansıtılan bildirimin kimliği `src + "|" + key` olur.
   Aynı kimlikle gelen yeni `notif` eskisinin yerine geçer (güncelleme).
-- `notif`, `remove` ve `dismiss` mesajları alınınca `ack` döndürülür. Gönderen, `ack` gelene kadar mesajı
+- `notif` mesajında `action: "reply"` varsa bildirim cevaplanabilir (kaynaktaki bildirimin satır içi cevap alanı var).
+- `notif`, `remove`, `dismiss`, `missed` ve `reply` mesajları alınınca `ack` döndürülür. Gönderen, `ack` gelene kadar mesajı
   eş başına **outbox**'ta tutar ve yeniden bağlanınca tekrar gönderir. Outbox'taki mesajlar 24 saat sonra silinir,
   eş başına en fazla 500 mesaj tutulur.
 - Alıcı, son gördüğü `src|id` çiftlerini tutar; tekrar gelen mesajı işlemez ama yine `ack` döndürür.
 - `remove` ve `dismiss` sadece **silme senkronu** ayarı açıksa gönderilir (varsayılan: kapalı).
+
+### Aramalar
+- `call` ve `callaction` **kuyruğa alınmaz** ve `ack` beklemez: sadece o an bağlı cihazlara gider.
+  Geç ulaşan bir "arıyor" mesajı anlamsız olacağı için bağlantı yoksa düşer.
+- Aynı arama için `ringing` birden fazla gelebilir (numara ya da isim sonradan öğrenilince); alıcı mevcut arama
+  ekranını günceller.
+- `answer` gelen telefon aramayı açar ve hoparlöre alır; `reject` aramayı reddeder.
+- `missed` kuyruğa alınır: telefon uzaktayken kaçırılan arama da sonra ulaşır. `callaction` + `dial` numarayı
+  kaynak telefondan arar ve hoparlöre alır.
+
+### Simgeler ve cevaplar
+- Kaynak, bir uygulamanın simgesini her bağlantıda o uygulamanın ilk bildiriminden hemen önce bir kez gönderir
+  (`icon`, kuyruğa alınmaz). Alıcı paket adına göre saklar.
+- `reply`, kaynaktaki bildirimin cevap düğmesine (RemoteInput) yazılarak gönderilir. Bildirim kaynakta kapatılmışsa
+  cevap gönderilemez.
+
+### Pil ve Telefonumu bul
+- `battery` kuyruğa alınmaz. Bağlantı kurulunca son durum, sonra her %5 değişimde ve şarj durumu değişince gönderilir.
+  `action` sadece uyarı anında bulunur: %15'e inince `low`, şarj dolunca `full` (şarj döngüsü başına bir kez).
+- `ring` kuyruğa alınmaz. Hedef Android 30 saniye alarm sesiyle en yüksek seste çalar; bildirimdeki "Durdur" ya da
+  `action: "stop"` ile susar.

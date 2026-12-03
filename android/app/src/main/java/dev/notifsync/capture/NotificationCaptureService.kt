@@ -5,8 +5,13 @@ import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.notifsync.ble.BleSyncService
+import dev.notifsync.call.CallRelay
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
+import dev.notifsync.proto.REPLYABLE
+import android.app.RemoteInput
+import android.content.Intent
+import android.os.Bundle
 import dev.notifsync.sync.SyncEngine
 
 /** Bu cihazdaki bildirimleri yakalar ve SyncEngine'e verir. */
@@ -22,14 +27,45 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         SyncEngine.cancelLocal = { key -> runCatching { cancelNotification(key) } }
+        SyncEngine.activeNotifications = { runCatching { activeNotifications.toList() }.getOrDefault(emptyList()) }
+        SyncEngine.replyLocal = { key, text -> reply(key, text) }
         BleSyncService.start(this)
     }
 
     override fun onListenerDisconnected() {
         SyncEngine.cancelLocal = null
+        SyncEngine.activeNotifications = null
+        SyncEngine.replyLocal = null
+    }
+
+    /** Bildirimin satır içi cevap düğmesi (RemoteInput); SMS, WhatsApp, Telegram vb. */
+    private fun replyAction(n: Notification): Notification.Action? {
+        val actions = n.actions ?: return null
+        fun canType(a: Notification.Action) = a.remoteInputs?.any { it.allowFreeFormInput } == true
+        val semantic = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            actions.firstOrNull { canType(it) && it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY }
+        } else null
+        return semantic ?: actions.firstOrNull { canType(it) }
+    }
+
+    /** Başka cihazdan gelen cevabı bu cihazdaki bildirimin cevap alanına yazıp gönderir. */
+    private fun reply(key: String, text: String): Boolean {
+        val sbn = runCatching { activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
+        val action = replyAction(sbn.notification) ?: return false
+        val inputs = action.remoteInputs ?: return false
+        val results = Bundle().apply {
+            inputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) }
+        }
+        val intent = Intent()
+        RemoteInput.addResultsToIntent(inputs, intent, results)
+        return runCatching { action.actionIntent.send(this, 0, intent) }.isSuccess
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Arama uygulamasının gelen arama bildirimi: arayanın adını CallRelay'e ver.
+        if (sbn.notification.category == Notification.CATEGORY_CALL && sbn.packageName != packageName) {
+            CallRelay.onCallNotification(sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        }
         val msg = toMsg(sbn) ?: return
         val digest = (msg.title + "\u0000" + msg.text).hashCode()
         synchronized(lastSent) {
@@ -54,6 +90,8 @@ class NotificationCaptureService : NotificationListenerService() {
         if (pkg in SyncEngine.prefs.excludedPackages) return null
         if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
         if (n.category in SKIPPED_CATEGORIES) return null
+        // Cevapsız aramaları CallRelay kendisi (Geri ara düğmesiyle) gönderir; arama uygulamasınınkini atla.
+        if (n.category == "missed_call" && SyncEngine.prefs.relayCalls && CallRelay.granted(this)) return null
 
         val extras = n.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
@@ -72,6 +110,7 @@ class NotificationCaptureService : NotificationListenerService() {
             title = title?.take(200),
             text = text?.take(MAX_TEXT),
             ts = sbn.postTime,
+            action = if (replyAction(n) != null) REPLYABLE else null,
         )
     }
 

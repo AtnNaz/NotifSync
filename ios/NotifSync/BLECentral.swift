@@ -7,6 +7,8 @@ struct PeerState: Identifiable, Equatable {
     let id: UUID          // iOS'un çevre birimi kimliği
     var name: String?
     var connected: Bool
+    var battery: Int? = nil
+    var charging = false
 }
 
 /// Android cihazlara central olarak bağlanır, bildirimleri alır ve yerel bildirim olarak gösterir.
@@ -23,6 +25,7 @@ final class BLECentral: NSObject, ObservableObject {
     private var conns: [UUID: Conn] = [:]
     private var seen: [String] = []   // son görülen "src|id" (tekrarları ayıklamak için)
     private var pingTimer: Timer?
+    private var batteries: [String: Msg] = [:]   // peerId → son pil durumu
     private let defaults = UserDefaults.standard
 
     /// Bir Android bağlantısının durumu.
@@ -73,6 +76,16 @@ final class BLECentral: NSObject, ObservableObject {
             CBCentralManagerOptionShowPowerAlertKey: true,
         ])
         Notifier.shared.onDismiss = { [weak self] src, key in self?.sendDismiss(src: src, key: key) }
+        CallManager.shared.sendAction = { [weak self] src, key, action in
+            self?.sendCallAction(src: src, key: key, action: action)
+        }
+        Notifier.shared.onReply = { [weak self] src, key, text in
+            self?.sendTo(src, Msg(type: MsgType.reply, id: Msg.newId(), src: self?.deviceId, key: key, text: text)) ?? false
+        }
+        Notifier.shared.onCallBack = { [weak self] src, key, number in
+            self?.sendTo(src, Msg(type: MsgType.callAction, id: Msg.newId(), src: self?.deviceId, key: key,
+                                  text: number, action: CallCommand.dial)) ?? false
+        }
         // Bağlantının iki tarafta da canlı olduğunu teyit eder; Android durumu kaybettiyse hello onu yeniden kurar.
         pingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.ping() }
     }
@@ -142,9 +155,12 @@ final class BLECentral: NSObject, ObservableObject {
     private func publish() {
         let n = names
         peers = conns.values.map {
-            PeerState(id: $0.peripheral.identifier,
-                      name: n[$0.peripheral.identifier.uuidString],
-                      connected: $0.ready)
+            let b = $0.ready ? $0.peerId.flatMap { batteries[$0] } : nil
+            return PeerState(id: $0.peripheral.identifier,
+                             name: n[$0.peripheral.identifier.uuidString],
+                             connected: $0.ready,
+                             battery: b?.level,
+                             charging: b?.state == BatteryState.charging || b?.state == BatteryState.full)
         }.sorted { ($0.name ?? "") < ($1.name ?? "") }
     }
 
@@ -171,6 +187,28 @@ final class BLECentral: NSObject, ObservableObject {
         send(Msg(type: MsgType.dismiss, id: Msg.newId(), src: deviceId, key: key), to: c)
     }
 
+    /// "Telefonumu bul": cihazı sessizdeyken bile çaldırır.
+    func ring(_ id: UUID) {
+        guard let c = conns[id], c.ready else { return }
+        send(Msg(type: MsgType.ring, id: Msg.newId(), src: deviceId, srcName: UIDeviceName.current, action: "start"), to: c)
+    }
+
+    /// Bağlıysa tek bir Android'e gönderir; bağlı değilse false.
+    @discardableResult
+    private func sendTo(_ src: String, _ msg: Msg) -> Bool {
+        guard let c = conns.values.first(where: { $0.peerId == src && $0.ready }) else { return false }
+        send(msg, to: c)
+        return true
+    }
+
+    private func sendCallAction(src: String, key: String, action: String) {
+        guard let c = conns.values.first(where: { $0.peerId == src && $0.ready }) else {
+            log.error("arama komutu gönderilemedi: \(src) bağlı değil")
+            return
+        }
+        send(Msg(type: MsgType.callAction, id: Msg.newId(), src: deviceId, key: key, action: action), to: c)
+    }
+
     // MARK: - Alma
 
     private func handle(_ msg: Msg, from c: Conn) {
@@ -184,6 +222,22 @@ final class BLECentral: NSObject, ObservableObject {
         case MsgType.remove:
             if firstTime(msg), let src = msg.src, let key = msg.key {
                 Notifier.shared.remove(src: src, key: key)
+            }
+            ack(msg, c)
+        case MsgType.call:
+            if firstTime(msg) { CallManager.shared.handle(msg) }
+        case MsgType.icon:
+            IconStore.save(msg)
+        case MsgType.battery:
+            if let id = c.peerId ?? msg.src {
+                batteries[id] = msg
+                if msg.action != nil { Notifier.shared.showBattery(msg) }
+                publish()
+            }
+        case MsgType.missed:
+            if firstTime(msg), UserDefaults.standard.object(forKey: "relayCalls") as? Bool ?? true {
+                Notifier.shared.showMissed(msg)
+                History.shared.addMissed(msg)
             }
             ack(msg, c)
         default:

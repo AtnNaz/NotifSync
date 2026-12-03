@@ -5,6 +5,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Sürüm numarası: ../version.properties. APK üreten her derlemede build bir artar.
+val versionFile = rootProject.file("../version.properties")
+fun versionPart(name: String): Int =
+    Regex("""(?m)^$name=(\d+)""").find(versionFile.readText())!!.groupValues[1].toInt()
+val producesApk = gradle.startParameter.taskNames.any { task ->
+    listOf("assemble", "install", "bundle").any { task.contains(it, ignoreCase = true) }
+}
+val appBuild: Int = versionPart("build").let { current ->
+    if (!producesApk) current
+    else (current + 1).also { next ->
+        versionFile.writeText(versionFile.readText().replace(Regex("""(?m)^build=\d+"""), "build=$next"))
+    }
+}
+val appVersion = "${versionPart("major")}.${versionPart("minor")}.$appBuild"
+
 // Sürüm imzalama anahtarı: android/keystore.properties (git dışı). Yoksa release, debug anahtarıyla imzalanır.
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -22,8 +37,8 @@ android {
         applicationId = "dev.notifsync"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = appBuild
+        versionName = appVersion
     }
 
     signingConfigs {

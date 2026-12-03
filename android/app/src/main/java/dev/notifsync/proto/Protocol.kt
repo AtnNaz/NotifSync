@@ -18,6 +18,45 @@ object MsgType {
     const val REMOVE = "remove"
     const val DISMISS = "dismiss"
     const val ACK = "ack"
+    /** Arama durumu (kaynak → herkes, kuyruğa alınmaz): state = ringing / answered / ended. */
+    const val CALL = "call"
+    /** Arama komutu (alıcı → kaynak, kuyruğa alınmaz): action = answer / reject. */
+    const val CALL_ACTION = "callaction"
+    /** Uygulama simgesi (kaynak → alıcı, bağlantı başına bir kez, kuyruğa alınmaz): pkg, data (base64 PNG). */
+    const val ICON = "icon"
+    /** Cevapsız arama (kuyruğa alınır, ack'lenir): title = ad, text = numara. */
+    const val MISSED = "missed"
+    /** Bildirime cevap (alıcı → kaynak, kuyruğa alınır, ack'lenir): key = kaynaktaki bildirim, text = cevap. */
+    const val REPLY = "reply"
+    /** Pil durumu (kaynak → bağlı herkes, kuyruğa alınmaz): level, state = charging/discharging/full, action = low/full. */
+    const val BATTERY = "battery"
+    /** Telefonumu bul (alıcı → hedef, kuyruğa alınmaz): action = start / stop. */
+    const val RING = "ring"
+}
+
+object BatteryState {
+    const val CHARGING = "charging"
+    const val DISCHARGING = "discharging"
+    const val FULL = "full"
+    /** action: bu mesaj bir uyarı da taşıyor. */
+    const val ALERT_LOW = "low"
+    const val ALERT_FULL = "full"
+}
+
+/** notif mesajında action = REPLYABLE ise bildirime cevap yazılabilir. */
+const val REPLYABLE = "reply"
+
+object CallState {
+    const val RINGING = "ringing"
+    const val ANSWERED = "answered"
+    const val ENDED = "ended"
+}
+
+object CallCommand {
+    const val ANSWER = "answer"
+    const val REJECT = "reject"
+    /** Cevapsız aramayı geri ara: text = numara. */
+    const val DIAL = "dial"
 }
 
 /** Kablodaki tek mesaj tipi; kullanılmayan alanlar null kalır ve JSON'a yazılmaz. */
@@ -34,6 +73,10 @@ data class Msg(
     val ts: Long? = null,
     val name: String? = null,
     val platform: String? = null,
+    val state: String? = null,
+    val action: String? = null,
+    val data: String? = null,
+    val level: Int? = null,
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -50,6 +93,10 @@ data class Msg(
         ts?.let { o.put("ts", it) }
         name?.let { o.put("name", it) }
         platform?.let { o.put("platform", it) }
+        state?.let { o.put("state", it) }
+        action?.let { o.put("action", it) }
+        data?.let { o.put("data", it) }
+        level?.let { o.put("level", it) }
         return o.toString()
     }
 
@@ -75,6 +122,10 @@ data class Msg(
                 ts = if (o.has("ts")) o.getLong("ts") else null,
                 name = o.str("name"),
                 platform = o.str("platform"),
+                state = o.str("state"),
+                action = o.str("action"),
+                data = o.str("data"),
+                level = if (o.has("level")) o.getInt("level") else null,
             )
         } catch (e: Exception) {
             null

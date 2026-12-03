@@ -1,37 +1,29 @@
 #!/bin/zsh
-# Yeni sürüm yayınlar: sürüm numarasını artırır, imzalı APK'yı derler, etiketler, push'lar ve
-# GitHub Release oluşturur. Android uygulamaları bu sürümü "Güncellemeleri kontrol et" ile bulur.
+# Yeni sürüm yayınlar: imzalı APK'yı derler (build numarası otomatik artar), sürümü commit'ler, etiketler,
+# push'lar ve GitHub Release oluşturur. Android uygulamaları bu sürümü "Güncellemeleri kontrol et" ile bulur.
 #
-# Kullanım: scripts/release.sh 1.1.0 "Bu sürümdeki değişiklikler"
+# Kullanım: scripts/release.sh "Bu sürümdeki değişiklikler"
+# Yeni bir özellik grubu için önce version.properties içindeki minor'ı (ya da major'ı) elle artırın.
 set -euo pipefail
 
-VERSION=${1:?Kullanım: scripts/release.sh <sürüm> [notlar]}
-NOTES=${2:-"NotifSync $VERSION"}
+NOTES=${1:?Kullanım: scripts/release.sh "notlar"}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Sürüm 1.2.3 biçiminde olmalı." >&2; exit 1; }
 [[ -z "$(git status --porcelain)" ]] || { echo "Önce değişiklikleri commit'leyin." >&2; exit 1; }
 [[ -f android/keystore.properties ]] || { echo "android/keystore.properties yok: imzalama anahtarı gerekli." >&2; exit 1; }
-git rev-parse "v$VERSION" >/dev/null 2>&1 && { echo "v$VERSION zaten var." >&2; exit 1; }
-
-GRADLE=android/app/build.gradle.kts
-CODE=$(grep -E 'versionCode = [0-9]+' $GRADLE | grep -oE '[0-9]+')
-CURRENT=$(grep -oE 'versionName = "[^"]+"' $GRADLE | cut -d'"' -f2)
-
-# İlk sürüm: numara zaten ayarlıysa artırma.
-if [[ "$CURRENT" != "$VERSION" ]]; then
-  sed -i '' -E "s/versionCode = [0-9]+/versionCode = $((CODE + 1))/" $GRADLE
-  sed -i '' -E "s/versionName = \"[^\"]+\"/versionName = \"$VERSION\"/" $GRADLE
-  sed -i '' -E "s/MARKETING_VERSION: \"[^\"]+\"/MARKETING_VERSION: \"$VERSION\"/" ios/project.yml
-  git commit -q -am "Sürüm $VERSION"
-fi
 
 export JAVA_HOME=${JAVA_HOME:-"/Applications/Android Studio.app/Contents/jbr/Contents/Home"}
 (cd android && ./gradlew -q testDebugUnitTest assembleRelease)
+
+VF=version.properties
+VERSION="$(sed -n 's/^major=//p' $VF).$(sed -n 's/^minor=//p' $VF).$(sed -n 's/^build=//p' $VF)"
+git rev-parse "v$VERSION" >/dev/null 2>&1 && { echo "v$VERSION zaten var." >&2; exit 1; }
+
 APK="$ROOT/android/app/build/outputs/apk/release/NotifSync-$VERSION.apk"
 cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
+git commit -q -m "Sürüm $VERSION" -- $VF
 git tag -a "v$VERSION" -m "NotifSync $VERSION"
 # SSH anahtarı gerekmesin diye gh'nin GitHub girişi kullanılır.
 git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -q origin HEAD "v$VERSION"

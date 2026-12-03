@@ -134,11 +134,15 @@ git'e gönderilmez. **İkisini de güvenli bir yere yedekleyin:** kaybolursa yen
 yüklenemez.
 
 ```bash
-scripts/release.sh 1.1.0 "Bu sürümdeki değişiklikler"
+scripts/release.sh "Bu sürümdeki değişiklikler"
 ```
 
-Betik sürüm numarasını artırır, testleri çalıştırır, imzalı APK'yı derler, `v1.1.0` etiketini push'lar ve APK'yı
-GitHub Release olarak yayınlar. Android uygulamaları yeni sürümü "Güncellemeleri kontrol et" ile bulur.
+Betik testleri çalıştırır, imzalı APK'yı derler, sürümü commit'leyip etiketler (ör. `v1.1.12`), push'lar ve APK'yı
+GitHub Release olarak yayınlar.
+
+**Sürüm numarası:** `version.properties` içinde `major.minor.build` olarak tutulur. `build` her derlemede
+kendiliğinden artar (Android'de APK üreten her Gradle derlemesi, iPhone'da her `ios/install.sh`). Yeni bir özellik
+grubunda `minor`'ı, büyük bir değişiklikte `major`'ı elle artırın. Android uygulamaları yeni sürümü "Güncellemeleri kontrol et" ile bulur.
 
 ## Geliştirici
 

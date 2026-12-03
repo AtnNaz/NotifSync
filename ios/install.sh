@@ -10,10 +10,18 @@ if [[ -z "$DEVICE" ]]; then
   exit 1
 fi
 
+# Her kurulumda sürüm artar (Android ile ortak sayaç: ../version.properties).
+VF=../version.properties
+BUILD=$(( $(sed -n 's/^build=//p' $VF) + 1 ))
+sed -i '' -E "s/^build=[0-9]+/build=$BUILD/" $VF
+VERSION="$(sed -n 's/^major=//p' $VF).$(sed -n 's/^minor=//p' $VF).$BUILD"
+
 [[ -d NotifSync.xcodeproj ]] || xcodegen generate -q
 xcodebuild -project NotifSync.xcodeproj -scheme NotifSync -configuration Debug \
-  -destination "id=$DEVICE" -derivedDataPath build -allowProvisioningUpdates -quiet build
+  -destination "id=$DEVICE" -derivedDataPath build -allowProvisioningUpdates -quiet \
+  MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" build
 xcrun devicectl device install app --device "$DEVICE" build/Build/Products/Debug-iphoneos/NotifSync.app >/dev/null
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' build/Build/Products/Debug-iphoneos/NotifSync.app/Info.plist)
-xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID" >/dev/null
-echo "NotifSync iPhone'a kuruldu ve açıldı."
+xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID" >/dev/null 2>&1 \
+  || { echo "NotifSync $VERSION kuruldu; iPhone kilitli olduğu için açılamadı, elle açın."; exit 0; }
+echo "NotifSync $VERSION iPhone'a kuruldu ve açıldı."

@@ -15,6 +15,9 @@ struct Strings {
     let history, historyEmpty, clear: String
     let about, developer, version: String
     let btOn, btOff, btUnauthorized, btUnsupported, btStarting: String
+    let unknownCaller, relayCalls, relayCallsHint: String
+    let missedCall, callBack, reply, send, replyPlaceholder, sendFailed: String
+    let batteryLow, batteryFull, ring: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -63,7 +66,13 @@ enum L10n {
         about: "Hakkında", developer: "Geliştirici", version: "Sürüm",
         btOn: "Bluetooth açık", btOff: "Bluetooth kapalı",
         btUnauthorized: "Bluetooth izni verilmedi (Ayarlar › NotifSync)",
-        btUnsupported: "Bu cihaz BLE desteklemiyor", btStarting: "Bluetooth hazırlanıyor…"
+        btUnsupported: "Bu cihaz BLE desteklemiyor", btStarting: "Bluetooth hazırlanıyor…",
+        unknownCaller: "Bilinmeyen numara",
+        relayCalls: "Aramaları göster",
+        relayCallsHint: "Android telefona gelen arama burada çalar. Kabul edersen arama telefonda hoparlörden açılır.",
+        missedCall: "Cevapsız arama", callBack: "Geri ara (telefondan)", reply: "Cevapla", send: "Gönder",
+        replyPlaceholder: "Mesaj", sendFailed: "Gönderilemedi: Android telefon bağlı değil.",
+        batteryLow: "%@: pil azaldı (%%%d)", batteryFull: "%@: şarj doldu", ring: "Çaldır"
     )
 
     static let en = Strings(
@@ -98,7 +107,13 @@ enum L10n {
         about: "About", developer: "Developer", version: "Version",
         btOn: "Bluetooth on", btOff: "Bluetooth off",
         btUnauthorized: "Bluetooth permission denied (Settings › NotifSync)",
-        btUnsupported: "This device doesn't support BLE", btStarting: "Starting Bluetooth…"
+        btUnsupported: "This device doesn't support BLE", btStarting: "Starting Bluetooth…",
+        unknownCaller: "Unknown number",
+        relayCalls: "Show calls",
+        relayCallsHint: "Calls to your Android phone ring here. If you answer, the call opens on the phone's speaker.",
+        missedCall: "Missed call", callBack: "Call back (from phone)", reply: "Reply", send: "Send",
+        replyPlaceholder: "Message", sendFailed: "Couldn't send: the Android phone isn't connected.",
+        batteryLow: "%@: battery low (%d%%)", batteryFull: "%@: fully charged", ring: "Ring"
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }

@@ -5,16 +5,31 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import dev.notifsync.Prefs
+import android.service.notification.StatusBarNotification
 import dev.notifsync.ble.Link
+import dev.notifsync.call.CallAlert
+import dev.notifsync.call.CallRelay
 import dev.notifsync.data.Peer
 import dev.notifsync.data.Store
+import dev.notifsync.device.BatteryAlert
+import dev.notifsync.device.BatteryMonitor
+import dev.notifsync.device.Ringer
+import dev.notifsync.mirror.Icons
+import dev.notifsync.proto.BatteryState
 import dev.notifsync.mirror.MirrorNotifier
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class PeerStatus(val peer: Peer, val connected: Boolean, val pending: Int)
+data class PeerStatus(
+    val peer: Peer,
+    val connected: Boolean,
+    val pending: Int,
+    /** Son bilinen pil yüzdesi ve şarj durumu (sadece bağlıyken güncel). */
+    val battery: Int? = null,
+    val charging: Boolean = false,
+)
 
 /**
  * Uygulamanın merkezi: yerel bildirimleri kuyruğa alır, bağlı eşlere gönderir,
@@ -34,8 +49,21 @@ object SyncEngine {
     @Volatile
     var cancelLocal: ((key: String) -> Unit)? = null
 
+    /** Bu cihazdaki etkin bildirimler (arama hoparlör düğmesi için). NotificationListenerService kaydeder. */
+    @Volatile
+    var activeNotifications: (() -> List<StatusBarNotification>)? = null
+
+    /** Bu cihazdaki bildirime cevap yazar (key, metin) → başarılı mı. NotificationListenerService kaydeder. */
+    @Volatile
+    var replyLocal: ((key: String, text: String) -> Boolean)? = null
+
+    private lateinit var appContext: Context
+
     private val links = HashMap<String, Link>()
     private val inFlight = HashMap<String, MutableSet<String>>()
+    /** Bu bağlantıda simgesi gönderilmiş paketler (eş başına). */
+    private val iconSent = HashMap<String, MutableSet<String>>()
+    private val batteries = HashMap<String, Msg>()
     private val seen = object : LinkedHashMap<String, Unit>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 2000
     }
@@ -50,6 +78,7 @@ object SyncEngine {
         if (initialized) return
         initialized = true
         val app = context.applicationContext
+        appContext = app
         prefs = Prefs(app)
         store = Store(app)
         mirror = MirrorNotifier(app)
@@ -68,6 +97,7 @@ object SyncEngine {
     fun setLanguage(lang: String) {
         prefs.language = lang
         mirror.updateChannel()
+        CallAlert.updateChannel(appContext)
         _language.value = lang
     }
 
@@ -90,6 +120,30 @@ object SyncEngine {
         publishStatus()
     }
 
+    /** Kuyruğa alınmadan, o an bağlı tüm eşlere (arama durumu gibi bayatlayan mesajlar). */
+    fun broadcastLive(msg: Msg) = handler.post {
+        val bytes = msg.toBytes()
+        links.values.forEach { it.send(bytes) }
+    }
+
+    /** Kuyruğa alınmadan tek bir eşe; bağlı değilse mesaj düşer. */
+    fun sendLive(peerId: String, msg: Msg) = handler.post {
+        links[peerId]?.send(msg.toBytes())
+    }
+
+    /** "Telefonumu bul": bağlı bir eşi çaldır ya da sustur. */
+    fun ring(peerId: String, start: Boolean) = sendLive(
+        peerId,
+        Msg(
+            type = MsgType.RING, id = Msg.newId(), src = deviceId, srcName = prefs.deviceName,
+            action = if (start) "start" else "stop",
+        ),
+    )
+
+    fun cancelMirror(src: String, key: String) = mirror.cancel(src, key)
+
+    fun cancelMirrorTag(tag: String) = mirror.cancelTag(tag)
+
     fun forgetPeer(peerId: String) = handler.post {
         links.remove(peerId)?.close()
         inFlight.remove(peerId)
@@ -104,7 +158,9 @@ object SyncEngine {
         val old = links.put(peerId, link)
         if (old != null && old !== link) old.close()
         inFlight[peerId] = mutableSetOf()
+        iconSent[peerId] = mutableSetOf()
         store.upsertPeer(peerId, name, platform)
+        BatteryMonitor.snapshot()?.let { link.send(it.toBytes()) }
         flush(peerId)
         publishStatus()
     }
@@ -115,6 +171,7 @@ object SyncEngine {
             Log.i(TAG, "bağlantı koptu: $it")
             links.remove(it)
             inFlight.remove(it)
+            iconSent.remove(it)
         }
         if (gone.isNotEmpty()) publishStatus()
     }
@@ -133,6 +190,34 @@ object SyncEngine {
             MsgType.DISMISS -> {
                 if (firstTime(msg) && msg.key != null && prefs.syncDismiss) cancelLocal?.invoke(msg.key)
                 ack(link, msg)
+            }
+            MsgType.ICON -> Icons.store(appContext, msg)
+            MsgType.BATTERY -> {
+                val peer = peerId ?: msg.src ?: return@post
+                batteries[peer] = msg
+                if (msg.action != null) BatteryAlert.show(appContext, msg)
+                publishStatus()
+            }
+            MsgType.RING -> {
+                if (!firstTime(msg)) return@post
+                if (msg.action == "stop") Ringer.stop(appContext) else Ringer.start(appContext, msg.srcName)
+            }
+            MsgType.MISSED -> {
+                if (firstTime(msg) && prefs.relayCalls) mirror.showMissed(msg)
+                ack(link, msg)
+            }
+            MsgType.REPLY -> {
+                if (firstTime(msg) && msg.key != null && !msg.text.isNullOrBlank()) {
+                    val ok = replyLocal?.invoke(msg.key, msg.text) ?: false
+                    Log.i(TAG, if (ok) "cevap gönderildi" else "cevap gönderilemedi: bildirim bulunamadı")
+                }
+                ack(link, msg)
+            }
+            MsgType.CALL -> {
+                if (firstTime(msg) && prefs.relayCalls) CallAlert.onCall(appContext, msg)
+            }
+            MsgType.CALL_ACTION -> {
+                if (firstTime(msg)) CallRelay.onAction(msg)
             }
             MsgType.ACK -> {
                 val id = msg.id ?: return@post
@@ -161,14 +246,25 @@ object SyncEngine {
     private fun flush(peerId: String) {
         val link = links[peerId] ?: return
         val sent = inFlight.getOrPut(peerId) { mutableSetOf() }
+        val icons = iconSent.getOrPut(peerId) { mutableSetOf() }
         for (p in store.pending(peerId)) {
-            if (sent.add(p.msgId)) link.send(p.json.toByteArray(Charsets.UTF_8))
+            if (!sent.add(p.msgId)) continue
+            val bytes = p.json.toByteArray(Charsets.UTF_8)
+            // Simge, aynı bağlantıda bildirimden önce gider (sıra korunur).
+            val pkg = Msg.parse(bytes)?.takeIf { it.type == MsgType.NOTIF }?.pkg
+            if (pkg != null && icons.add(pkg)) Icons.messageFor(appContext, pkg)?.let { link.send(it.toBytes()) }
+            link.send(bytes)
         }
     }
 
     private fun publishStatus() {
         _status.value = store.peers().map {
-            PeerStatus(it, links.containsKey(it.id), store.pendingCount(it.id))
+            val connected = links.containsKey(it.id)
+            val b = batteries[it.id]?.takeIf { connected }
+            PeerStatus(
+                it, connected, store.pendingCount(it.id),
+                battery = b?.level, charging = b?.state == BatteryState.CHARGING || b?.state == BatteryState.FULL,
+            )
         }
     }
 }

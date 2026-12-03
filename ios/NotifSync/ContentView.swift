@@ -4,6 +4,7 @@ struct ContentView: View {
     @ObservedObject var ble: BLECentral
     @ObservedObject var history: History
     @AppStorage("syncDismiss") private var syncDismiss = false
+    @AppStorage("relayCalls") private var relayCalls = true
     @AppStorage("deviceName") private var deviceName = ""
     @AppStorage("language") private var language = L10n.systemDefault
 
@@ -22,7 +23,19 @@ struct ContentView: View {
                             Circle().fill(p.connected ? .green : .gray).frame(width: 10, height: 10)
                             Text(p.name ?? s.androidDevice)
                             Spacer()
-                            Text(p.connected ? s.connected : s.waiting).foregroundStyle(.secondary)
+                            if let level = p.battery {
+                                Label("%\(level)", systemImage: p.charging ? "battery.100.bolt" : batteryIcon(level))
+                                    .labelStyle(.titleAndIcon)
+                                    .font(.footnote)
+                                    .foregroundStyle(level <= 15 && !p.charging ? .red : .secondary)
+                            }
+                            if p.connected {
+                                Button { ble.ring(p.id) } label: { Image(systemName: "bell.and.waves.left.and.right") }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(s.ring)
+                            } else {
+                                Text(s.waiting).foregroundStyle(.secondary)
+                            }
                         }
                         .swipeActions {
                             Button(s.forget, role: .destructive) { ble.forget(p.id) }
@@ -40,6 +53,12 @@ struct ContentView: View {
                         Text("Türkçe").tag("tr")
                         Text("English").tag("en")
                     }
+                    Toggle(isOn: $relayCalls) {
+                        VStack(alignment: .leading) {
+                            Text(s.relayCalls)
+                            Text(s.relayCallsHint).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle(isOn: $syncDismiss) {
                         VStack(alignment: .leading) {
                             Text(s.syncDismiss)
@@ -53,6 +72,8 @@ struct ContentView: View {
                         Text(s.historyEmpty).foregroundStyle(.secondary)
                     }
                     ForEach(history.items) { item in
+                        HStack(alignment: .top, spacing: 10) {
+                            HistoryIcon(item: item)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Text("\(item.srcName) · \(item.appName)")
@@ -62,6 +83,7 @@ struct ContentView: View {
                             }
                             if !item.title.isEmpty { Text(item.title).font(.headline) }
                             if !item.text.isEmpty { Text(item.text).font(.subheadline) }
+                        }
                         }
                     }
                 } header: {
@@ -79,6 +101,36 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("NotifSync")
+            .onChange(of: language) { _, _ in Notifier.shared.configure() } // bildirim düğme dilleri
+        }
+    }
+}
+
+private func batteryIcon(_ level: Int) -> String {
+    switch level {
+    case ..<13: return "battery.0"
+    case ..<38: return "battery.25"
+    case ..<63: return "battery.50"
+    case ..<88: return "battery.75"
+    default: return "battery.100"
+    }
+}
+
+/// Geçmişte uygulama simgesi; cevapsız aramada telefon simgesi.
+private struct HistoryIcon: View {
+    let item: HistoryItem
+
+    var body: some View {
+        Group {
+            if item.missed == true {
+                Image(systemName: "phone.arrow.down.left.fill").foregroundStyle(.red)
+                    .frame(width: 28, height: 28)
+            } else if let img = IconStore.image(item.pkg) {
+                Image(uiImage: img).resizable().scaledToFit()
+                    .frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 6))
+            } else {
+                Image(systemName: "bell.fill").foregroundStyle(.secondary).frame(width: 28, height: 28)
+            }
         }
     }
 }

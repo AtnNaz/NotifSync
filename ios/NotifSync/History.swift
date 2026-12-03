@@ -15,6 +15,8 @@ struct HistoryItem: Codable, Identifiable {
     var title: String
     var text: String
     var date: Date
+    var pkg: String?
+    var missed: Bool?
 }
 
 /// Son 200 bildirimin geçmişi; Application Support altında JSON olarak saklanır.
@@ -44,8 +46,26 @@ final class History: ObservableObject {
             appName: msg.appName ?? msg.pkg ?? "",
             title: msg.title ?? "",
             text: msg.text ?? "",
-            date: msg.ts.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) } ?? Date()
+            date: msg.ts.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) } ?? Date(),
+            pkg: msg.pkg
         )
+        insert(item)
+    }
+
+    func addMissed(_ msg: Msg) {
+        let s = L10n.of(UserDefaults.standard.string(forKey: "language") ?? L10n.systemDefault)
+        insert(HistoryItem(
+            id: Notifier.identifier(src: msg.src ?? "", key: msg.key ?? ""),
+            srcName: msg.srcName ?? "?",
+            appName: s.missedCall,
+            title: msg.title ?? msg.text ?? s.unknownCaller,
+            text: msg.title != nil ? (msg.text ?? "") : "",
+            date: msg.ts.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) } ?? Date(),
+            missed: true
+        ))
+    }
+
+    private func insert(_ item: HistoryItem) {
         items.removeAll { $0.id == item.id }
         items.insert(item, at: 0)
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }

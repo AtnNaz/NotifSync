@@ -15,6 +15,35 @@ enum MsgType {
     static let remove = "remove"
     static let dismiss = "dismiss"
     static let ack = "ack"
+    static let call = "call"
+    static let callAction = "callaction"
+    static let icon = "icon"
+    static let missed = "missed"
+    static let reply = "reply"
+    static let battery = "battery"
+    static let ring = "ring"
+}
+
+enum BatteryState {
+    static let charging = "charging"
+    static let full = "full"
+    static let alertLow = "low"
+    static let alertFull = "full"
+}
+
+/// notif mesajında action == replyable ise bildirime cevap yazılabilir.
+let replyable = "reply"
+
+enum CallState {
+    static let ringing = "ringing"
+    static let answered = "answered"
+    static let ended = "ended"
+}
+
+enum CallCommand {
+    static let answer = "answer"
+    static let reject = "reject"
+    static let dial = "dial"
 }
 
 /// Kablodaki mesaj. Boş alanlar JSON'a yazılmaz.
@@ -32,6 +61,10 @@ struct Msg: Codable, Equatable {
     var ts: Int64?
     var name: String?
     var platform: String?
+    var state: String?
+    var action: String?
+    var data: String?
+    var level: Int?
 
     static func parse(_ data: Data) -> Msg? {
         guard let m = try? JSONDecoder().decode(Msg.self, from: data), m.v == 1 else { return nil }

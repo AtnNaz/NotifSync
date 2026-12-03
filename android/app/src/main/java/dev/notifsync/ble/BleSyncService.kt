@@ -21,6 +21,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.notifsync.R
+import dev.notifsync.call.CallRelay
+import dev.notifsync.device.BatteryMonitor
 import dev.notifsync.sync.SyncEngine
 import dev.notifsync.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -69,6 +71,8 @@ class BleSyncService : Service() {
     override fun onDestroy() {
         scope.cancel()
         runCatching { unregisterReceiver(btStateReceiver) }
+        CallRelay.stop()
+        BatteryMonitor.stop(this)
         stopBle()
         super.onDestroy()
     }
@@ -80,6 +84,8 @@ class BleSyncService : Service() {
         }
         val adapter = getSystemService(BluetoothManager::class.java).adapter
         if (adapter == null || !adapter.isEnabled) return
+        CallRelay.start(this)
+        BatteryMonitor.start(this)
         if (server == null) server = GattServerManager(this).also { it.start() }
         if (client == null) client = PeerClient(this).also { it.start() }
     }
