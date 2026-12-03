@@ -22,6 +22,7 @@ struct Strings {
     let callTitle, phoneNumber, pickContact, callVia, callFromPhone, callFromPhoneHint, noPhoneConnected, recent, close: String
     let newSms, smsMessage, sendVia, sendSms, sendSmsHint, smsSent, smsFailed: String
     let relayAlarms, relayAlarmsHint: String
+    let wifiTitle, wifiRequest, wifiReceived, wifiOpenApp, wifiNoRoot, wifiNotConnected, wifiNetwork, wifiPassword, copy, copied, wifiOpenNetwork: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -89,7 +90,11 @@ enum L10n {
         sendSmsHint: "SMS, Android telefonun SIM kartından gider.",
         smsSent: "SMS gönderildi: %@", smsFailed: "SMS gönderilemedi: %@",
         relayAlarms: "Alarm ve sayaçları göster",
-        relayAlarmsHint: "Android telefonda çalan alarm ya da sayaç burada sesli bildirim olarak görünür."
+        relayAlarmsHint: "Android telefonda çalan alarm ya da sayaç burada sesli bildirim olarak görünür.",
+        wifiTitle: "Wi‑Fi", wifiRequest: "Telefonun Wi‑Fi şifresini al",
+        wifiReceived: "Wi‑Fi alındı: %@", wifiOpenApp: "Şifreyi kopyalamak için NotifSync'i açın.",
+        wifiNoRoot: "%@: Wi‑Fi şifresi okunamadı (root izni yok)", wifiNotConnected: "%@ Wi‑Fi'a bağlı değil",
+        wifiNetwork: "Ağ", wifiPassword: "Şifre", copy: "Kopyala", copied: "Kopyalandı", wifiOpenNetwork: "Şifresiz ağ"
     )
 
     static let en = Strings(
@@ -143,7 +148,11 @@ enum L10n {
         sendSmsHint: "The SMS is sent from the Android phone's SIM card.",
         smsSent: "SMS sent: %@", smsFailed: "SMS not sent: %@",
         relayAlarms: "Show alarms and timers",
-        relayAlarmsHint: "An alarm or timer ringing on the Android phone shows here as a notification with sound."
+        relayAlarmsHint: "An alarm or timer ringing on the Android phone shows here as a notification with sound.",
+        wifiTitle: "Wi‑Fi", wifiRequest: "Get the phone's Wi‑Fi password",
+        wifiReceived: "Wi‑Fi received: %@", wifiOpenApp: "Open NotifSync to copy the password.",
+        wifiNoRoot: "%@: couldn't read the Wi‑Fi password (no root access)", wifiNotConnected: "%@ isn't connected to Wi‑Fi",
+        wifiNetwork: "Network", wifiPassword: "Password", copy: "Copy", copied: "Copied", wifiOpenNetwork: "Open network"
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }

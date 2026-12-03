@@ -16,6 +16,8 @@ import dev.notifsync.device.BatteryMonitor
 import dev.notifsync.device.Ringer
 import dev.notifsync.mirror.Icons
 import dev.notifsync.sms.SmsSender
+import dev.notifsync.wifi.WifiAlert
+import dev.notifsync.wifi.WifiShare
 import dev.notifsync.proto.BatteryState
 import dev.notifsync.proto.CallCommand
 import dev.notifsync.mirror.MirrorNotifier
@@ -142,6 +144,9 @@ object SyncEngine {
         ),
     )
 
+    /** Bağlı telefondan Wi‑Fi adını ve şifresini iste. */
+    fun requestWifi(peerId: String) = sendLive(peerId, Msg(type = MsgType.WIFI_REQ, id = Msg.newId(), src = deviceId))
+
     /** Bağlı Android telefon bu numarayı arar ve hoparlöre alır. */
     fun dial(peerId: String, number: String) = sendLive(
         peerId,
@@ -208,6 +213,12 @@ object SyncEngine {
                 batteries[peer] = msg
                 if (msg.action != null) BatteryAlert.show(appContext, msg)
                 publishStatus()
+            }
+            MsgType.WIFI_REQ -> {
+                if (firstTime(msg)) WifiShare.onRequest(msg)
+            }
+            MsgType.WIFI -> {
+                if (firstTime(msg)) WifiAlert.show(appContext, msg)
             }
             MsgType.ALARM -> {
                 if (!firstTime(msg) || !prefs.relayAlarms) return@post

@@ -48,6 +48,11 @@ Tüm mesajlarda `v: 1` ve `type` alanı vardır.
 | `reply`   | alıcı → kaynak              | `id`, `src` (cevaplayan), `key` (kaynaktaki bildirim), `text` (cevap) |
 | `battery` | kaynak → bağlı herkes       | `id`, `src`, `srcName`, `level` (%), `state` (`charging` / `discharging` / `full`), `action` (`low` / `full` uyarısı) |
 | `ring`    | herhangi → hedef Android    | `id`, `src`, `srcName`, `action` (`start` / `stop`)              |
+| `sms`     | iPhone → telefon            | `id`, `src`, `title` (numara), `text` (mesaj)                    |
+| `smsresult` | telefon → gönderen        | `key` (sms id), `title` (numara), `state` (`sent` / `failed`)    |
+| `alarm`   | kaynak → bağlı herkes       | `id`, `src`, `srcName`, `key`, `pkg`, `appName`, `title`, `text`, `state` (`start` / `stop`) |
+| `wifireq` | alıcı → telefon             | `id`, `src`                                                      |
+| `wifi`    | telefon → isteyen / herkes  | `title` (SSID), `text` (şifre, açık ağda yok), `state` (`ok` / `noroot` / `nowifi`) |
 
 - `key`: kaynak cihazdaki bildirimin anahtarı. Yansıtılan bildirimin kimliği `src + "|" + key` olur.
   Aynı kimlikle gelen yeni `notif` eskisinin yerine geçer (güncelleme).
@@ -78,3 +83,10 @@ Tüm mesajlarda `v: 1` ve `type` alanı vardır.
   `action` sadece uyarı anında bulunur: %15'e inince `low`, şarj dolunca `full` (şarj döngüsü başına bir kez).
 - `ring` kuyruğa alınmaz. Hedef Android 30 saniye alarm sesiyle en yüksek seste çalar; bildirimdeki "Durdur" ya da
   `action: "stop"` ile susar.
+
+### SMS, alarm ve Wi‑Fi
+- `sms`, `alarm`, `wifireq` ve `wifi` kuyruğa alınmaz; sadece bağlı cihazlar arasında gider.
+- `sms`: telefon numarayı ve uzunluğu doğrular, SIM'den gönderir, sonucu `smsresult` ile bildirir.
+- `alarm`: saat uygulamasının tam ekran alarm/sayaç bildirimi görünce `start`, kalkınca `stop`.
+- `wifi`: şifre root ile `WifiConfigStore.xml`'den okunur, log'a yazılmaz; sadece eşleşmiş cihazlara gider.
+- `callaction` + `dial`, iPhone'un arama ekranından da gelebilir (yeni arama başlatma).

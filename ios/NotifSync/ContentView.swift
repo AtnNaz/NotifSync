@@ -9,10 +9,20 @@ struct ContentView: View {
     @AppStorage("relayAlarms") private var relayAlarms = true
     @State private var showDial = false
     @State private var showSms = false
+    @State private var showPassword = false
+    @State private var copiedWhat: String?
     @AppStorage("deviceName") private var deviceName = ""
     @AppStorage("language") private var language = L10n.systemDefault
 
     private var s: Strings { L10n.of(language) }
+
+    /// Panoya kopyala; şifre 2 dakika sonra panodan silinir.
+    private func copy(_ text: String, what: String) {
+        UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: text]],
+                                      options: [.expirationDate: Date().addingTimeInterval(120)])
+        copiedWhat = what
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if copiedWhat == what { copiedWhat = nil } }
+    }
 
     var body: some View {
         NavigationStack {
@@ -49,6 +59,36 @@ struct ContentView: View {
                     Text(s.devices)
                 } footer: {
                     Text(s.devicesFooter)
+                }
+
+                Section(s.wifiTitle) {
+                    Button(s.wifiRequest) {
+                        if let phone = ble.peers.first(where: \.connected) { _ = ble.requestWifi(phone.id) }
+                    }
+                    .disabled(!ble.peers.contains(where: \.connected))
+                    if let w = ble.wifi, w.status == "ok", let ssid = w.ssid {
+                        LabeledContent(s.wifiNetwork) {
+                            Button(copiedWhat == "ssid" ? s.copied : ssid) { copy(ssid, what: "ssid") }
+                        }
+                        LabeledContent(s.wifiPassword) {
+                            if let pw = w.password {
+                                HStack {
+                                    Text(showPassword ? pw : String(repeating: "•", count: min(pw.count, 12)))
+                                        .font(.body.monospaced())
+                                    Button { showPassword.toggle() } label: {
+                                        Image(systemName: showPassword ? "eye.slash" : "eye")
+                                    }.buttonStyle(.borderless)
+                                    Button(copiedWhat == "pw" ? s.copied : s.copy) { copy(pw, what: "pw") }
+                                        .buttonStyle(.borderless)
+                                }
+                            } else {
+                                Text(s.wifiOpenNetwork).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else if let w = ble.wifi {
+                        Text(String(format: w.status == "noroot" ? s.wifiNoRoot : s.wifiNotConnected, w.from))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
 
                 Section(s.settings) {

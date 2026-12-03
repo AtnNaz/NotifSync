@@ -38,6 +38,10 @@ object MsgType {
     const val SMS_RESULT = "smsresult"
     /** Alarm / sayaç çalıyor (kaynak → bağlı herkes, kuyruğa alınmaz): key, title, text, state = start / stop. */
     const val ALARM = "alarm"
+    /** Wi‑Fi bilgisi isteği (alıcı → telefon, kuyruğa alınmaz). */
+    const val WIFI_REQ = "wifireq"
+    /** Wi‑Fi bilgisi (telefon → isteyen/herkes): title = SSID, text = şifre, state = ok / noroot / nowifi. */
+    const val WIFI = "wifi"
 }
 
 object BatteryState {

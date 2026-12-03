@@ -120,6 +120,19 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Telefondan gelen Wi‑Fi bilgisi: şifre bildirimde gösterilmez, uygulamada kopyalanır.
+    func showWifi(_ msg: Msg) {
+        let s = strings
+        let content = UNMutableNotificationContent()
+        let from = msg.srcName ?? "?"
+        switch msg.state {
+        case "ok": content.title = String(format: s.wifiReceived, msg.title ?? ""); content.body = s.wifiOpenApp
+        case "noroot": content.title = String(format: s.wifiNoRoot, from)
+        default: content.title = String(format: s.wifiNotConnected, from)
+        }
+        center.add(UNNotificationRequest(identifier: "wifi", content: content, trigger: nil))
+    }
+
     /// Telefonda çalan alarm / sayaç: sesli bildirim; telefonda susunca kaldırılır.
     func handleAlarm(_ msg: Msg) {
         guard let src = msg.src, let key = msg.key else { return }

@@ -3,10 +3,12 @@
 #  - Sayaç (version.properties) bir kez artar.
 #  - Android: imzalı APK, adb ile bağlı tüm Android cihazlara kurulur.
 #  - iPhone: aynı Wi-Fi'da ya da kabloyla bağlıysa kurulur.
-#  - Değişiklikler "<sürüm>: <mesaj>" olarak commit'lenir, v<sürüm> etiketiyle push'lanır.
-# Kullanım: scripts/deploy.sh "Bu sürümde ne değişti"
+#  - Değişiklikler "<sürüm>: <mesaj>" olarak commit'lenir, v<sürüm> etiketiyle push'lanır ve APK'yla birlikte
+#    GitHub Release olarak yayınlanır (Android'deki "Güncellemeleri kontrol et" Releases'a bakar).
+# Kullanım: scripts/deploy.sh "Türkçe not" "English note"
 set -euo pipefail
 MSG=${1:-Derleme}
+MSG_EN=${2:-}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
@@ -26,9 +28,19 @@ done
 # iPhone aynı numarayı kullanır (sayacı tekrar artırmaz).
 NOTIFSYNC_SAME_BUILD=1 ios/install.sh || echo "iPhone: kurulamadı (kilitli ya da bağlı değil)." >&2
 
-# Her sürüm GitHub'a gider: commit + v<sürüm> etiketi.
+# Her sürüm GitHub'a gider: commit + v<sürüm> etiketi + Release (APK).
 git add -A
 git commit -q -m "$VERSION: $MSG"
 git tag -a "v$VERSION" -m "NotifSync $VERSION: $MSG"
 git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -q origin HEAD "v$VERSION"
-echo "GitHub'a gönderildi: v$VERSION"
+
+NOTES="**Türkçe**
+- $MSG"
+[[ -n "$MSG_EN" ]] && NOTES="$NOTES
+
+**English**
+- $MSG_EN"
+RELEASE_APK="$ROOT/android/app/build/outputs/apk/release/NotifSync-$VERSION.apk"
+cp "$APK" "$RELEASE_APK"
+gh release create "v$VERSION" "$RELEASE_APK" --title "NotifSync $VERSION" --notes "$NOTES" --verify-tag >/dev/null
+echo "GitHub'a gönderildi ve yayınlandı: v$VERSION"

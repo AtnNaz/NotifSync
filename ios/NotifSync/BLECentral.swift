@@ -2,6 +2,14 @@ import Foundation
 import CoreBluetooth
 import os
 
+/// Telefondan gelen Wi‑Fi bilgisi.
+struct WifiInfo: Equatable {
+    var from: String
+    var ssid: String?
+    var password: String?
+    var status: String
+}
+
 /// Arayüzde gösterilen eş durumu.
 struct PeerState: Identifiable, Equatable {
     let id: UUID          // iOS'un çevre birimi kimliği
@@ -18,6 +26,8 @@ final class BLECentral: NSObject, ObservableObject {
 
     @Published private(set) var peers: [PeerState] = []
     @Published private(set) var state: CBManagerState = .unknown
+    /// Telefondan gelen son Wi‑Fi bilgisi (sadece bellekte tutulur).
+    @Published var wifi: WifiInfo?
     var started: Bool { central != nil }
 
     private let log = Logger(subsystem: "notifsync", category: "ble")
@@ -204,6 +214,13 @@ final class BLECentral: NSObject, ObservableObject {
         return true
     }
 
+    /// Bağlı Android telefondan Wi‑Fi adını ve şifresini iste.
+    func requestWifi(_ id: UUID) -> Bool {
+        guard let c = conns[id], c.ready else { return false }
+        send(Msg(type: MsgType.wifiReq, id: Msg.newId(), src: deviceId), to: c)
+        return true
+    }
+
     /// Gönderilen SMS'lerin alıcı adı (sonuç bildiriminde göstermek için).
     private var smsNames: [String: String] = [:]
 
@@ -251,6 +268,11 @@ final class BLECentral: NSObject, ObservableObject {
             if firstTime(msg) { CallManager.shared.handle(msg) }
         case MsgType.icon:
             IconStore.save(msg)
+        case MsgType.wifi:
+            if firstTime(msg) {
+                wifi = WifiInfo(from: msg.srcName ?? "?", ssid: msg.title, password: msg.text, status: msg.state ?? "")
+                Notifier.shared.showWifi(msg)
+            }
         case MsgType.alarm:
             if firstTime(msg), UserDefaults.standard.object(forKey: "relayAlarms") as? Bool ?? true {
                 Notifier.shared.handleAlarm(msg)

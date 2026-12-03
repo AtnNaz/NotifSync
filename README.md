@@ -22,6 +22,14 @@ Sunucu yok, internet yok, bildirimler cihazlarınızdan dışarı çıkmaz.
 - İlk bağlantıda cihazlar Bluetooth ile eşleşir. Eşleşmemiş cihazlar bildirimleri okuyamaz.
 - **Silme senkronu** (isteğe bağlı, varsayılan kapalı): bir cihazda kapatılan bildirim diğerlerinden de kalkar.
 - İlk açılışta kurulum ekranı; **Türkçe** ve **İngilizce** dil seçeneği.
+- **Aramalar:** Gelen arama iPhone'da ve tablette çalar, kabul edince telefonda hoparlörden açılır. Cevapsız
+  aramalar "Geri ara" düğmesiyle gelir. iPhone'dan ve tabletten telefon üzerinden **arama başlatılabilir**.
+- **Mesajlar:** SMS, WhatsApp vb. bildirimlere iPhone ve tabletten cevap yazılır; iPhone'dan telefonun SIM'iyle
+  **yeni SMS** gönderilir.
+- **Pil ve Telefonumu bul:** Telefonun pili görünür, azalınca uyarır; telefon sessizdeyken bile çaldırılabilir.
+- **Geride kaldı uyarısı:** Telefon Bluetooth menzilinden çıkınca iPhone uyarır.
+- **Alarm ve sayaç devri:** Telefonda çalan alarm/sayaç diğer cihazlarda da çalar.
+- **Wi‑Fi paylaşımı:** Telefonun bağlı olduğu Wi‑Fi'ın adı ve şifresi tablete/iPhone'a gider (telefonda root gerekir).
 - Android'de uygulama içinden **güncelleme kontrolü**: GitHub Releases'taki yeni sürümü indirip kurar.
   İnternet sadece bunun için kullanılır; bildirimler internete gitmez.
 
@@ -146,8 +154,8 @@ yüklenemez.
 scripts/release.sh "Bu sürümdeki değişiklikler"
 ```
 
-Betik testleri çalıştırır, imzalı APK'yı derler, sürümü commit'leyip etiketler (ör. `v1.1.12`), push'lar ve APK'yı
-GitHub Release olarak yayınlar.
+Normalde gerekmez: `scripts/deploy.sh "Türkçe not" "English note"` her sürümü zaten APK'sıyla birlikte GitHub
+Release olarak yayınlar. `release.sh` sadece son sürümü elle yeniden yayınlamak için.
 
 **Sürüm numarası:** `version.properties` içinde `major.minor.build` olarak tutulur. `build` her derlemede
 kendiliğinden artar (Android'de APK üreten her Gradle derlemesi, iPhone'da tek başına çalıştırılan her
