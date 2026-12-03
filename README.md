@@ -127,6 +127,15 @@ xcodebuild test -project NotifSync.xcodeproj -scheme NotifSync \
 3. iPhone'da NotifSync'i açın. iPhone her iki Android'i de bulur ve her biri için eşleştirme ister: onaylayın.
 4. Android'de **Test bildirimi gönder**'e basın. Bildirim diğer Android'de ve iPhone'da görünmelidir.
 
+## İki cihaza birlikte kurulum
+
+```bash
+scripts/deploy.sh
+```
+
+Sürüm numarasını bir kez artırır, Android'i ve iPhone'u **aynı numarayla** derler. Android'i `adb` ile bağlı tüm
+cihazlara, iPhone'u Wi‑Fi ya da kabloyla kurar, sonra GitHub'a gönderir.
+
 ## Yeni sürüm yayınlama
 
 Android sürümleri `android/keystore/` altındaki anahtarla imzalanır. Anahtar ve şifresi (`android/keystore.properties`)
@@ -141,7 +150,8 @@ Betik testleri çalıştırır, imzalı APK'yı derler, sürümü commit'leyip e
 GitHub Release olarak yayınlar.
 
 **Sürüm numarası:** `version.properties` içinde `major.minor.build` olarak tutulur. `build` her derlemede
-kendiliğinden artar (Android'de APK üreten her Gradle derlemesi, iPhone'da her `ios/install.sh`). Yeni bir özellik
+kendiliğinden artar (Android'de APK üreten her Gradle derlemesi, iPhone'da tek başına çalıştırılan her
+`ios/install.sh`). İki uygulamanın aynı numarada kalması için `scripts/deploy.sh` kullanın. Yeni bir özellik
 grubunda `minor`'ı, büyük bir değişiklikte `major`'ı elle artırın. Android uygulamaları yeni sürümü "Güncellemeleri kontrol et" ile bulur.
 
 ## Geliştirici

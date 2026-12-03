@@ -4,16 +4,21 @@
 set -e
 cd "$(dirname "$0")"
 
-DEVICE=${1:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /available/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) {print $i; exit}}')}
+DEVICE=${1:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && (/available/ || /connected/) {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) {print $i; exit}}')}
 if [[ -z "$DEVICE" ]]; then
   echo "Bağlı iPhone bulunamadı. iPhone'un kilidi açık ve Mac ile aynı Wi-Fi'da olsun." >&2
   exit 1
 fi
 
-# Her kurulumda sürüm artar (Android ile ortak sayaç: ../version.properties).
+# Sürüm, Android ile ortak sayaçtan (../version.properties) gelir.
+# NOTIFSYNC_SAME_BUILD=1 ise sayaç artırılmaz (scripts/deploy.sh Android ile aynı numarayı kullanır);
+# yoksa her kurulumda bir artar.
 VF=../version.properties
-BUILD=$(( $(sed -n 's/^build=//p' $VF) + 1 ))
-sed -i '' -E "s/^build=[0-9]+/build=$BUILD/" $VF
+BUILD=$(sed -n 's/^build=//p' $VF)
+if [[ "${NOTIFSYNC_SAME_BUILD:-0}" != 1 ]]; then
+  BUILD=$(( BUILD + 1 ))
+  sed -i '' -E "s/^build=[0-9]+/build=$BUILD/" $VF
+fi
 VERSION="$(sed -n 's/^major=//p' $VF).$(sed -n 's/^minor=//p' $VF).$BUILD"
 
 [[ -d NotifSync.xcodeproj ]] || xcodegen generate -q
