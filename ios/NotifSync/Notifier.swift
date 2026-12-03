@@ -120,6 +120,22 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Telefonda çalan alarm / sayaç: sesli bildirim; telefonda susunca kaldırılır.
+    func handleAlarm(_ msg: Msg) {
+        guard let src = msg.src, let key = msg.key else { return }
+        let id = "alarm|\(src)|\(key)"
+        if msg.state == "stop" {
+            center.removeDeliveredNotifications(withIdentifiers: [id])
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = [msg.srcName, msg.title ?? msg.appName].compactMap { $0 }.joined(separator: ": ")
+        content.body = msg.text ?? ""
+        content.sound = .default
+        if let icon = IconStore.attachment(msg.pkg) { content.attachments = [icon] }
+        center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
     /// iPhone'dan istenen SMS'in telefondan gönderilip gönderilmediği.
     func showSmsResult(ok: Bool, to: String) {
         let s = strings

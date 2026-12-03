@@ -24,6 +24,7 @@ enum MsgType {
     static let ring = "ring"
     static let sms = "sms"
     static let smsResult = "smsresult"
+    static let alarm = "alarm"
 }
 
 enum BatteryState {

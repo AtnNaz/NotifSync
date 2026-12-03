@@ -62,6 +62,11 @@ class NotificationCaptureService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Saat uygulamasında çalan alarm / sayaç: tam ekran bildirimiyle gelir.
+        if (isFiringAlarm(sbn)) {
+            if (SyncEngine.prefs.relayAlarms && activeAlarms.add(sbn.key)) sendAlarm(sbn, "start")
+            return
+        }
         // Arama uygulamasının gelen arama bildirimi: arayanın adını CallRelay'e ver.
         if (sbn.notification.category == Notification.CATEGORY_CALL && sbn.packageName != packageName) {
             CallRelay.onCallNotification(sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
@@ -75,7 +80,33 @@ class NotificationCaptureService : NotificationListenerService() {
         SyncEngine.publishLocal(msg)
     }
 
+    private val activeAlarms = HashSet<String>()
+
+    private fun isFiringAlarm(sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification
+        return sbn.packageName != packageName && n.category == Notification.CATEGORY_ALARM && n.fullScreenIntent != null
+    }
+
+    private fun sendAlarm(sbn: StatusBarNotification, state: String) {
+        val extras = sbn.notification.extras
+        SyncEngine.broadcastLive(
+            Msg(
+                type = MsgType.ALARM, id = Msg.newId(), src = SyncEngine.deviceId,
+                srcName = SyncEngine.prefs.deviceName, key = sbn.key, pkg = sbn.packageName,
+                appName = appLabel(sbn.packageName),
+                title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.take(100),
+                text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.take(200),
+                state = state, ts = System.currentTimeMillis(),
+            )
+        )
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        // Alarm / sayaç susturuldu: diğer cihazlarda da sustur.
+        if (activeAlarms.remove(sbn.key)) {
+            sendAlarm(sbn, "stop")
+            return
+        }
         val wasSent = synchronized(lastSent) { lastSent.remove(sbn.key) != null }
         if (!wasSent || !SyncEngine.prefs.syncDismiss) return
         SyncEngine.publishLocal(

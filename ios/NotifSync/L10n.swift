@@ -21,6 +21,7 @@ struct Strings {
     let leftBehind, leftBehindHint, leftBehindTitle, leftBehindBody: String
     let callTitle, phoneNumber, pickContact, callVia, callFromPhone, callFromPhoneHint, noPhoneConnected, recent, close: String
     let newSms, smsMessage, sendVia, sendSms, sendSmsHint, smsSent, smsFailed: String
+    let relayAlarms, relayAlarmsHint: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -86,7 +87,9 @@ enum L10n {
         noPhoneConnected: "Bağlı Android telefon yok.", recent: "Son aramalar", close: "Kapat",
         newSms: "Yeni SMS", smsMessage: "Mesaj", sendVia: "Gönderen cihaz", sendSms: "Telefondan gönder",
         sendSmsHint: "SMS, Android telefonun SIM kartından gider.",
-        smsSent: "SMS gönderildi: %@", smsFailed: "SMS gönderilemedi: %@"
+        smsSent: "SMS gönderildi: %@", smsFailed: "SMS gönderilemedi: %@",
+        relayAlarms: "Alarm ve sayaçları göster",
+        relayAlarmsHint: "Android telefonda çalan alarm ya da sayaç burada sesli bildirim olarak görünür."
     )
 
     static let en = Strings(
@@ -138,7 +141,9 @@ enum L10n {
         noPhoneConnected: "No Android phone connected.", recent: "Recent", close: "Close",
         newSms: "New SMS", smsMessage: "Message", sendVia: "Sending device", sendSms: "Send from phone",
         sendSmsHint: "The SMS is sent from the Android phone's SIM card.",
-        smsSent: "SMS sent: %@", smsFailed: "SMS not sent: %@"
+        smsSent: "SMS sent: %@", smsFailed: "SMS not sent: %@",
+        relayAlarms: "Show alarms and timers",
+        relayAlarmsHint: "An alarm or timer ringing on the Android phone shows here as a notification with sound."
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }

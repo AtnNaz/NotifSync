@@ -251,6 +251,10 @@ final class BLECentral: NSObject, ObservableObject {
             if firstTime(msg) { CallManager.shared.handle(msg) }
         case MsgType.icon:
             IconStore.save(msg)
+        case MsgType.alarm:
+            if firstTime(msg), UserDefaults.standard.object(forKey: "relayAlarms") as? Bool ?? true {
+                Notifier.shared.handleAlarm(msg)
+            }
         case MsgType.smsResult:
             let who = msg.key.flatMap { smsNames.removeValue(forKey: $0) } ?? msg.title ?? ""
             Notifier.shared.showSmsResult(ok: msg.state == "sent", to: who)

@@ -31,12 +31,20 @@ object Ringer {
     private const val CHANNEL = "find"
     private const val NOTIF_ID = 4001
     private const val DURATION_MS = 30_000L
+    private const val ALARM_MS = 60_000L
 
     private val main = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
     private var savedVolume: Int? = null
 
-    fun start(context: Context, fromName: String?) = main.post {
+    /** Telefonumu bul. */
+    fun start(context: Context, fromName: String?) =
+        start(context, SyncEngine.prefs.strings.findTitle, fromName?.let { SyncEngine.prefs.strings.findFrom.format(it) }, DURATION_MS)
+
+    /** Başka cihazda çalan alarm / sayaç. */
+    fun startAlarm(context: Context, title: String, text: String?) = start(context, title, text, ALARM_MS)
+
+    private fun start(context: Context, title: String, text: String?, durationMs: Long) = main.post {
         val app = context.applicationContext
         if (player != null) return@post
         val am = app.getSystemService(AudioManager::class.java)
@@ -59,8 +67,8 @@ object Ringer {
         }.onFailure { Log.w(TAG, "çalınamadı", it) }.getOrNull()
 
         vibrator(app)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0))
-        showNotification(app, fromName)
-        main.postDelayed({ stop(app) }, DURATION_MS)
+        showNotification(app, title, text)
+        main.postDelayed({ stop(app) }, durationMs)
         Log.i(TAG, "çalıyor")
     }
 
@@ -83,7 +91,7 @@ object Ringer {
 
     // POST_NOTIFICATIONS yoksa notify SecurityException atar; runCatching ile yutulur.
     @android.annotation.SuppressLint("MissingPermission")
-    private fun showNotification(context: Context, fromName: String?) {
+    private fun showNotification(context: Context, title: String, text: String?) {
         val s = SyncEngine.prefs.strings
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, s.findChannel, NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) }
@@ -93,8 +101,8 @@ object Ringer {
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sync)
-            .setContentTitle(s.findTitle)
-            .setContentText(fromName?.let { s.findFrom.format(it) })
+            .setContentTitle(title)
+            .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)

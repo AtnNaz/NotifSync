@@ -368,6 +368,14 @@ class MainActivity : ComponentActivity() {
                 }
                 Switch(checked = calls, onCheckedChange = { calls = it; SyncEngine.prefs.relayCalls = it })
             }
+            var alarms by remember { mutableStateOf(SyncEngine.prefs.relayAlarms) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.relayAlarms)
+                    Text(s.relayAlarmsHint, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = alarms, onCheckedChange = { alarms = it; SyncEngine.prefs.relayAlarms = it })
+            }
             val smsGranted = remember(resumeTick.intValue) { SmsSender.granted(this@MainActivity) }
             if (CallRelay.hasTelephony(this@MainActivity) && !smsGranted) {
                 TextButton(onClick = { requestPerms.launch(SmsSender.permissions()) }) {

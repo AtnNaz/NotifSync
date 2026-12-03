@@ -36,6 +36,8 @@ object MsgType {
     const val SMS = "sms"
     /** SMS sonucu (telefon → gönderen): key = sms id, state = sent / failed, title = numara. */
     const val SMS_RESULT = "smsresult"
+    /** Alarm / sayaç çalıyor (kaynak → bağlı herkes, kuyruğa alınmaz): key, title, text, state = start / stop. */
+    const val ALARM = "alarm"
 }
 
 object BatteryState {

@@ -209,6 +209,15 @@ object SyncEngine {
                 if (msg.action != null) BatteryAlert.show(appContext, msg)
                 publishStatus()
             }
+            MsgType.ALARM -> {
+                if (!firstTime(msg) || !prefs.relayAlarms) return@post
+                if (msg.state == "stop") Ringer.stop(appContext)
+                else Ringer.startAlarm(
+                    appContext,
+                    listOfNotNull(msg.srcName, msg.title ?: msg.appName).joinToString(": "),
+                    msg.text,
+                )
+            }
             MsgType.SMS -> {
                 if (firstTime(msg)) SmsSender.send(appContext, msg)
             }

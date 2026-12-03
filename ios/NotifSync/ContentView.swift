@@ -6,6 +6,7 @@ struct ContentView: View {
     @AppStorage("syncDismiss") private var syncDismiss = false
     @AppStorage("relayCalls") private var relayCalls = true
     @AppStorage("leftBehind") private var leftBehind = true
+    @AppStorage("relayAlarms") private var relayAlarms = true
     @State private var showDial = false
     @State private var showSms = false
     @AppStorage("deviceName") private var deviceName = ""
@@ -60,6 +61,12 @@ struct ContentView: View {
                         VStack(alignment: .leading) {
                             Text(s.relayCalls)
                             Text(s.relayCallsHint).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $relayAlarms) {
+                        VStack(alignment: .leading) {
+                            Text(s.relayAlarms)
+                            Text(s.relayAlarmsHint).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $leftBehind) {

@@ -39,6 +39,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("relayCalls", true)
         set(v) = sp.edit().putBoolean("relayCalls", v).apply()
 
+    /** Telefonda çalan alarm ve sayaçları diğer cihazlarda da çal. */
+    var relayAlarms: Boolean
+        get() = sp.getBoolean("relayAlarms", true)
+        set(v) = sp.edit().putBoolean("relayAlarms", v).apply()
+
     var excludedPackages: Set<String>
         get() = sp.getStringSet("excluded", emptySet())!!.toSet()
         set(v) = sp.edit().putStringSet("excluded", v).apply()
