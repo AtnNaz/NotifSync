@@ -22,6 +22,7 @@ final class BLECentral: NSObject, ObservableObject {
     private var central: CBCentralManager!
     private var conns: [UUID: Conn] = [:]
     private var seen: [String] = []   // son görülen "src|id" (tekrarları ayıklamak için)
+    private var pingTimer: Timer?
     private let defaults = UserDefaults.standard
 
     /// Bir Android bağlantısının durumu.
@@ -35,6 +36,7 @@ final class BLECentral: NSObject, ObservableObject {
         var queue: [Data] = []
         var busy = false
         var ready = false
+        var connectStarted = Date.distantPast
         init(_ p: CBPeripheral) { peripheral = p }
 
         func reset() {
@@ -71,6 +73,39 @@ final class BLECentral: NSObject, ObservableObject {
             CBCentralManagerOptionShowPowerAlertKey: true,
         ])
         Notifier.shared.onDismiss = { [weak self] src, key in self?.sendDismiss(src: src, key: key) }
+        // Bağlantının iki tarafta da canlı olduğunu teyit eder; Android durumu kaybettiyse hello onu yeniden kurar.
+        pingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.ping() }
+    }
+
+    private func ping() {
+        for c in conns.values where c.ready { sendHello(c) }
+    }
+
+    private func sendHello(_ c: Conn) {
+        send(Msg(type: MsgType.hello, src: deviceId, name: UIDeviceName.current, platform: "ios"), to: c)
+    }
+
+    /// Android reklamındaki servis verisinden cihaz kimliği (16 hex). Yalnızca ön planda taramada gelir.
+    private static func advertisedPeerId(_ adv: [String: Any]) -> String? {
+        guard let data = (adv[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data])?[GattIDs.service],
+              data.count == 8 else { return nil }
+        return data.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Aynı Android'e ikinci bir bağlantıyı önler. Android reklam adresini değiştirdiğinde iOS onu yeni
+    /// bir cihaz sanar; ikinci bağlantı Android'deki ilk bağlantıyı da düşürür.
+    private func dropDuplicate(of c: Conn) {
+        guard let id = c.peerId else { return }
+        for other in conns.values where other !== c && other.peerId == id {
+            let keep = other.ready ? other : c
+            let drop = keep === other ? c : other
+            log.info("çift bağlantı kapatılıyor: \(drop.peripheral.identifier)")
+            conns[drop.peripheral.identifier] = nil
+            knownIds.removeAll { $0 == drop.peripheral.identifier.uuidString }
+            central.cancelPeripheralConnection(drop.peripheral)
+            if drop === c { break }
+        }
+        publish()
     }
 
     func forget(_ id: UUID) {
@@ -96,6 +131,7 @@ final class BLECentral: NSObject, ObservableObject {
         p.delegate = self
         if p.state == .disconnected {
             // Zaman aşımı olmayan bekleyen bağlantı: cihaz menzile girince iOS otomatik bağlar.
+            c.connectStarted = Date()
             central.connect(p, options: nil)
         } else if p.state == .connected, !c.ready {
             p.discoverServices([GattIDs.service])
@@ -195,8 +231,25 @@ extension BLECentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         if let c = conns[peripheral.identifier], c.peripheral.state != .disconnected { return }
-        log.info("bulundu: \(peripheral.identifier)")
+        let advId = Self.advertisedPeerId(advertisementData)
+        if let advId {
+            for other in conns.values where other.peerId == advId && other.peripheral !== peripheral {
+                switch other.peripheral.state {
+                case .connected:
+                    return // bu Android'e zaten bağlıyız
+                case .connecting where Date().timeIntervalSince(other.connectStarted) < 10:
+                    return // az önce bağlanmaya başladık
+                default:
+                    // Eski adrese bekleyen bağlantı: Android adresini değiştirdi, yenisine geç.
+                    conns[other.peripheral.identifier] = nil
+                    knownIds.removeAll { $0 == other.peripheral.identifier.uuidString }
+                    central.cancelPeripheralConnection(other.peripheral)
+                }
+            }
+        }
+        log.info("bulundu: \(peripheral.identifier) \(advId ?? "-")")
         connect(peripheral)
+        if let advId { conns[peripheral.identifier]?.peerId = advId }
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
@@ -256,6 +309,8 @@ extension BLECentral: CBPeripheralDelegate {
             if let info = try? JSONDecoder().decode(PeerInfo.self, from: value) {
                 c.peerId = info.id
                 names[peripheral.identifier.uuidString] = info.name
+                dropDuplicate(of: c)
+                guard conns[peripheral.identifier] != nil else { return }
             }
             // TX'in CCCD'si şifreli: ilk seferde iOS eşleştirme penceresini gösterir.
             if let tx = c.tx { peripheral.setNotifyValue(true, for: tx) }
@@ -277,9 +332,8 @@ extension BLECentral: CBPeripheralDelegate {
         guard characteristic.isNotifying else { return }
         c.ready = true
         let id = peripheral.identifier.uuidString
-        if !knownIds.contains(id) { knownIds.append(id) }
-        let name = UIDeviceName.current
-        send(Msg(type: MsgType.hello, src: deviceId, name: name, platform: "ios"), to: c)
+        if !knownIds.contains(id) { knownIds = Array((knownIds + [id]).suffix(10)) }
+        sendHello(c)
         publish()
     }
 

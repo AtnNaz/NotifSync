@@ -169,14 +169,12 @@ class GattServerManager(private val context: Context) {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     Log.i(TAG, "central bağlandı: ${device.address}")
                     links.getOrPut(device.address) { ServerLink(device) }
+                    // Reklam yeniden başlatılmaz: yeni adres, iPhone'un aynı cihaza ikinci kez bağlanmasına yol açar.
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    Log.i(TAG, "central ayrıldı: ${device.address}")
-                    links.remove(device.address)?.let {
-                        it.alive = false
-                        SyncEngine.linkDown(it)
-                    }
+                    // Bazı yığınlar, reddedilen ikinci bir bağlantının kopuşunu asıl bağlantıya bildirir.
+                    // Bir saniye sonra bağlantı listesinden doğrula.
+                    handler.postDelayed({ confirmDisconnect(device) }, 1000)
                 }
-                restartAdvertising()
             }
         }
 
@@ -236,6 +234,23 @@ class GattServerManager(private val context: Context) {
         }
     }
 
+    private fun confirmDisconnect(device: BluetoothDevice) {
+        val stillConnected = runCatching {
+            manager.getConnectedDevices(BluetoothProfile.GATT_SERVER).any { it.address == device.address }
+        }.getOrDefault(false)
+        if (stillConnected) {
+            Log.w(TAG, "kopma bildirildi ama bağlantı sürüyor: ${device.address}")
+            return
+        }
+        Log.i(TAG, "central ayrıldı: ${device.address}")
+        links.remove(device.address)?.let {
+            it.alive = false
+            SyncEngine.linkDown(it)
+        }
+        // Bağlı kimse kalmadıysa reklamın açık olduğundan emin ol.
+        if (links.isEmpty()) restartAdvertising()
+    }
+
     private fun respondRead(device: BluetoothDevice, requestId: Int, offset: Int, value: ByteArray) {
         if (offset > value.size) {
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, offset, null)
@@ -260,6 +275,10 @@ class GattServerManager(private val context: Context) {
             val msg = Msg.parse(payload) ?: return
             if (msg.type == MsgType.HELLO) {
                 val id = msg.src ?: return
+                // Hello ancak abonelikten sonra gelir; Android durumu kaybetmiş olsa bile bağlantıyı yeniden kurar.
+                subscribed = true
+                kick()
+                if (peerId == id) return // periyodik hello: bağlantı zaten kayıtlı
                 peerId = id
                 SyncEngine.linkUp(id, msg.name ?: "?", msg.platform ?: "?", this)
             } else {
