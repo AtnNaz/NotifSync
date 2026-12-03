@@ -26,7 +26,17 @@ for serial in $(adb devices | awk 'NR > 1 && $2 == "device" {print $1}'); do
 done
 
 # iPhone aynı numarayı kullanır (sayacı tekrar artırmaz).
-NOTIFSYNC_SAME_BUILD=1 ios/install.sh || echo "iPhone: kurulamadı (kilitli ya da bağlı değil)." >&2
+# iPhone bağlı değilse (çıkış 2) devam edilir; derleme hatasında hiçbir şey commit'lenmez ve yayınlanmaz.
+set +e
+NOTIFSYNC_SAME_BUILD=1 ios/install.sh
+IOS_RC=$?
+set -e
+if [[ $IOS_RC -eq 2 ]]; then
+  echo "iPhone: bağlı değil, kurulmadı." >&2
+elif [[ $IOS_RC -ne 0 ]]; then
+  echo "iPhone derlemesi başarısız: commit ve yayın yapılmadı." >&2
+  exit 1
+fi
 
 # Her sürüm GitHub'a gider: commit + v<sürüm> etiketi + Release (APK).
 git add -A

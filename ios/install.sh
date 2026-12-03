@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 DEVICE=${1:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && (/available/ || /connected/) {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) {print $i; exit}}')}
 if [[ -z "$DEVICE" ]]; then
   echo "Bağlı iPhone bulunamadı. iPhone'un kilidi açık ve Mac ile aynı Wi-Fi'da olsun." >&2
-  exit 1
+  exit 2  # 2 = cihaz yok (derleme hatası değil)
 fi
 
 # Sürüm, Android ile ortak sayaçtan (../version.properties) gelir.

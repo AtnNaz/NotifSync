@@ -135,7 +135,7 @@ final class CallManager: NSObject, CXProviderDelegate {
             action.fail()
             return
         }
-        log.info(call.isAlarm ? "alarm susturuldu" : "arama kabul edildi")
+        log.info("\(call.isAlarm ? "alarm susturuldu" : "arama kabul edildi")")
         sendAction?(call.src, call.key, call.isAlarm ? CallCommand.stopAlarm : CallCommand.answer)
         action.fulfill()
         // Konuşma Android telefonda; iPhone'daki arama ekranını kapat.
