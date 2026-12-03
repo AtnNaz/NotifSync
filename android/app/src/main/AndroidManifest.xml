@@ -30,6 +30,8 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- iPhone'dan istenen SMS'leri bu telefondan göndermek için (isteğe bağlı). -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -96,6 +98,10 @@
 
         <receiver
             android:name=".device.RingStopReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".sms.SmsResultReceiver"
             android:exported="false" />
 
         <provider

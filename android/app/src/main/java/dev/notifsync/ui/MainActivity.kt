@@ -68,6 +68,7 @@ import dev.notifsync.L10n
 import dev.notifsync.Strings
 import dev.notifsync.ble.BleSyncService
 import dev.notifsync.call.CallRelay
+import dev.notifsync.sms.SmsSender
 import dev.notifsync.capture.NotificationCaptureService
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
@@ -366,6 +367,12 @@ class MainActivity : ComponentActivity() {
                     Text(s.relayCallsHint, style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = calls, onCheckedChange = { calls = it; SyncEngine.prefs.relayCalls = it })
+            }
+            val smsGranted = remember(resumeTick.intValue) { SmsSender.granted(this@MainActivity) }
+            if (CallRelay.hasTelephony(this@MainActivity) && !smsGranted) {
+                TextButton(onClick = { requestPerms.launch(SmsSender.permissions()) }) {
+                    Text("${s.grant}: ${s.permSms}")
+                }
             }
             val callsGranted = remember(resumeTick.intValue) { CallRelay.granted(this@MainActivity) }
             if (calls && CallRelay.hasTelephony(this@MainActivity) && !callsGranted) {

@@ -204,6 +204,18 @@ final class BLECentral: NSObject, ObservableObject {
         return true
     }
 
+    /// Gönderilen SMS'lerin alıcı adı (sonuç bildiriminde göstermek için).
+    private var smsNames: [String: String] = [:]
+
+    /// Android telefon bu SMS'i kendi SIM'inden gönderir; sonuç smsresult ile gelir.
+    func sendSms(_ id: UUID, number: String, text: String, displayName: String?) -> Bool {
+        guard let c = conns[id], c.ready else { return false }
+        let msgId = Msg.newId()
+        smsNames[msgId] = displayName ?? number
+        send(Msg(type: MsgType.sms, id: msgId, src: deviceId, title: number, text: text), to: c)
+        return true
+    }
+
     /// Bağlıysa tek bir Android'e gönderir; bağlı değilse false.
     @discardableResult
     private func sendTo(_ src: String, _ msg: Msg) -> Bool {
@@ -239,6 +251,9 @@ final class BLECentral: NSObject, ObservableObject {
             if firstTime(msg) { CallManager.shared.handle(msg) }
         case MsgType.icon:
             IconStore.save(msg)
+        case MsgType.smsResult:
+            let who = msg.key.flatMap { smsNames.removeValue(forKey: $0) } ?? msg.title ?? ""
+            Notifier.shared.showSmsResult(ok: msg.state == "sent", to: who)
         case MsgType.battery:
             if let id = c.peerId ?? msg.src {
                 batteries[id] = msg

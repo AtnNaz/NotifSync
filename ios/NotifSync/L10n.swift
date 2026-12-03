@@ -20,6 +20,7 @@ struct Strings {
     let batteryLow, batteryFull, ring: String
     let leftBehind, leftBehindHint, leftBehindTitle, leftBehindBody: String
     let callTitle, phoneNumber, pickContact, callVia, callFromPhone, callFromPhoneHint, noPhoneConnected, recent, close: String
+    let newSms, smsMessage, sendVia, sendSms, sendSmsHint, smsSent, smsFailed: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -82,7 +83,10 @@ enum L10n {
         callTitle: "Telefondan ara", phoneNumber: "Telefon numarası", pickContact: "Kişilerden seç",
         callVia: "Arayan cihaz", callFromPhone: "Telefondan ara",
         callFromPhoneHint: "Android telefon bu numarayı arar ve hoparlöre alır.",
-        noPhoneConnected: "Bağlı Android telefon yok.", recent: "Son aramalar", close: "Kapat"
+        noPhoneConnected: "Bağlı Android telefon yok.", recent: "Son aramalar", close: "Kapat",
+        newSms: "Yeni SMS", smsMessage: "Mesaj", sendVia: "Gönderen cihaz", sendSms: "Telefondan gönder",
+        sendSmsHint: "SMS, Android telefonun SIM kartından gider.",
+        smsSent: "SMS gönderildi: %@", smsFailed: "SMS gönderilemedi: %@"
     )
 
     static let en = Strings(
@@ -131,7 +135,10 @@ enum L10n {
         callTitle: "Call from phone", phoneNumber: "Phone number", pickContact: "Pick a contact",
         callVia: "Calling device", callFromPhone: "Call from phone",
         callFromPhoneHint: "The Android phone dials this number and puts it on speaker.",
-        noPhoneConnected: "No Android phone connected.", recent: "Recent", close: "Close"
+        noPhoneConnected: "No Android phone connected.", recent: "Recent", close: "Close",
+        newSms: "New SMS", smsMessage: "Message", sendVia: "Sending device", sendSms: "Send from phone",
+        sendSmsHint: "The SMS is sent from the Android phone's SIM card.",
+        smsSent: "SMS sent: %@", smsFailed: "SMS not sent: %@"
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }

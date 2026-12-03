@@ -120,6 +120,15 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// iPhone'dan istenen SMS'in telefondan gönderilip gönderilmediği.
+    func showSmsResult(ok: Bool, to: String) {
+        let s = strings
+        let content = UNMutableNotificationContent()
+        content.title = String(format: ok ? s.smsSent : s.smsFailed, to)
+        content.sound = ok ? nil : .default
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
     /// Başka cihazdan "pil azaldı" / "şarj doldu".
     func showBattery(_ msg: Msg) {
         guard let src = msg.src else { return }

@@ -15,6 +15,7 @@ import dev.notifsync.device.BatteryAlert
 import dev.notifsync.device.BatteryMonitor
 import dev.notifsync.device.Ringer
 import dev.notifsync.mirror.Icons
+import dev.notifsync.sms.SmsSender
 import dev.notifsync.proto.BatteryState
 import dev.notifsync.proto.CallCommand
 import dev.notifsync.mirror.MirrorNotifier
@@ -207,6 +208,9 @@ object SyncEngine {
                 batteries[peer] = msg
                 if (msg.action != null) BatteryAlert.show(appContext, msg)
                 publishStatus()
+            }
+            MsgType.SMS -> {
+                if (firstTime(msg)) SmsSender.send(appContext, msg)
             }
             MsgType.RING -> {
                 if (!firstTime(msg)) return@post

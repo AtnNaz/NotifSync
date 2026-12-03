@@ -32,6 +32,10 @@ object MsgType {
     const val BATTERY = "battery"
     /** Telefonumu bul (alıcı → hedef, kuyruğa alınmaz): action = start / stop. */
     const val RING = "ring"
+    /** Yeni SMS gönder (iPhone → telefon, kuyruğa alınmaz): title = numara, text = mesaj. */
+    const val SMS = "sms"
+    /** SMS sonucu (telefon → gönderen): key = sms id, state = sent / failed, title = numara. */
+    const val SMS_RESULT = "smsresult"
 }
 
 object BatteryState {
