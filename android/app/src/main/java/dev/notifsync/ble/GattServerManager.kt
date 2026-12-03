@@ -23,6 +23,7 @@ import dev.notifsync.proto.Gatt
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
 import dev.notifsync.proto.Reassembler
+import dev.notifsync.sync.PeerAuth
 import dev.notifsync.sync.SyncEngine
 import org.json.JSONObject
 
@@ -274,6 +275,15 @@ class GattServerManager(private val context: Context) {
         fun onFrame(frame: ByteArray) {
             val payload = reassembler.feed(frame) ?: return
             val msg = Msg.parse(payload) ?: return
+            // RX şifreli: buraya sadece kullanıcının eşleştirdiği cihazlar yazabilir.
+            if (msg.type == MsgType.AUTH) return answerAuth(msg)
+            if (msg.type == MsgType.PAIR) {
+                val central = msg.src ?: return
+                if (!PeerAuth.isKey(msg.data)) return
+                PeerAuth.save(context, central, msg.data!!)
+                Log.i(TAG, "eş anahtarı kaydedildi: $central")
+                return
+            }
             if (msg.type == MsgType.HELLO) {
                 val id = msg.src ?: return
                 // Hello ancak abonelikten sonra gelir; Android durumu kaybetmiş olsa bile bağlantıyı yeniden kurar.
@@ -285,6 +295,21 @@ class GattServerManager(private val context: Context) {
             } else {
                 SyncEngine.onMessage(this, peerId, msg)
             }
+        }
+
+        /** Central'ın gönderdiği sayıyı ortak anahtarla imzala: gerçek cihaz olduğumuzu kanıtlar. */
+        private fun answerAuth(msg: Msg) {
+            val central = msg.src ?: return
+            val nonce = msg.data?.takeIf { PeerAuth.isNonce(it) } ?: return
+            val key = PeerAuth.key(context, central)
+            val proof = key?.let { PeerAuth.proof(it, nonce, SyncEngine.deviceId, central) }
+            Log.i(TAG, "doğrulama isteği: $central (${if (key == null) "anahtar yok" else "anahtar var"})")
+            send(
+                Msg(
+                    type = MsgType.AUTH, src = SyncEngine.deviceId, key = central, data = proof,
+                    state = if (proof == null) PeerAuth.NO_KEY else PeerAuth.OK,
+                ).toBytes()
+            )
         }
 
         override fun send(payload: ByteArray) {

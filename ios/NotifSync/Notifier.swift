@@ -120,6 +120,25 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Yeni bir Android cihaz onay bekliyor (uygulama arka plandayken haber ver).
+    func showApproval(name: String) {
+        let s = strings
+        let content = UNMutableNotificationContent()
+        content.title = String(format: s.newDeviceTitle, name)
+        content.body = s.newDeviceNotif
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: "approval|\(name)", content: content, trigger: nil))
+    }
+
+    /// Bağlanan cihaz doğrulanamadı ya da yanıt vermedi.
+    func showAuthProblem(title: String, body: String, id: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: "auth|\(id)", content: content, trigger: nil))
+    }
+
     /// Telefondan gelen Wi‑Fi bilgisi: şifre bildirimde gösterilmez, uygulamada kopyalanır.
     func showWifi(_ msg: Msg) {
         let s = strings

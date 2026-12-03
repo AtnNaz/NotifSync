@@ -168,6 +168,16 @@ struct ContentView: View {
             .sheet(isPresented: $showDial) { DialView(ble: ble, s: s) }
             .sheet(isPresented: $showSms) { SmsView(ble: ble, s: s) }
             .onChange(of: language) { _, _ in Notifier.shared.configure() } // bildirim düğme dilleri
+            .alert(
+                ble.approvals.first.map { String(format: s.newDeviceTitle, $0.name) } ?? "",
+                isPresented: Binding(get: { !ble.approvals.isEmpty }, set: { _ in }),
+                presenting: ble.approvals.first
+            ) { pending in
+                Button(s.approve) { ble.approve(pending.id) }
+                Button(s.deny, role: .destructive) { ble.deny(pending.id) }
+            } message: { _ in
+                Text(s.newDeviceBody)
+            }
         }
     }
 }

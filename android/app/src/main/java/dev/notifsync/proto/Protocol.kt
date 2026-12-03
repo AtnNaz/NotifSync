@@ -42,6 +42,13 @@ object MsgType {
     const val WIFI_REQ = "wifireq"
     /** Wi‑Fi bilgisi (telefon → isteyen/herkes): title = SSID, text = şifre, state = ok / noroot / nowifi. */
     const val WIFI = "wifi"
+    /**
+     * Doğrulama (bkz. PeerAuth). central → server: data = nonce. server → central: key = central id,
+     * data = kanıt, state = ok / nokey. Doğrulama bitmeden central başka mesaj göndermez ve almaz.
+     */
+    const val AUTH = "auth"
+    /** İlk eşleşmede ortak anahtar (central → server, şifreli RX): data = 64 hex. */
+    const val PAIR = "pair"
 }
 
 object BatteryState {

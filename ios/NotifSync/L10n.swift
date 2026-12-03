@@ -23,6 +23,7 @@ struct Strings {
     let newSms, smsMessage, sendVia, sendSms, sendSmsHint, smsSent, smsFailed: String
     let relayAlarms, relayAlarmsHint: String
     let wifiTitle, wifiRequest, wifiReceived, wifiOpenApp, wifiNoRoot, wifiNotConnected, wifiNetwork, wifiPassword, copy, copied, wifiOpenNetwork: String
+    let newDeviceTitle, newDeviceBody, newDeviceNotif, approve, deny, authFailedTitle, authFailedBody, authTimeoutTitle, authTimeoutBody: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -94,7 +95,15 @@ enum L10n {
         wifiTitle: "Wi‑Fi", wifiRequest: "Telefonun Wi‑Fi şifresini al",
         wifiReceived: "Wi‑Fi alındı: %@", wifiOpenApp: "Şifreyi kopyalamak için NotifSync'i açın.",
         wifiNoRoot: "%@: Wi‑Fi şifresi okunamadı (root izni yok)", wifiNotConnected: "%@ Wi‑Fi'a bağlı değil",
-        wifiNetwork: "Ağ", wifiPassword: "Şifre", copy: "Kopyala", copied: "Kopyalandı", wifiOpenNetwork: "Şifresiz ağ"
+        wifiNetwork: "Ağ", wifiPassword: "Şifre", copy: "Kopyala", copied: "Kopyalandı", wifiOpenNetwork: "Şifresiz ağ",
+        newDeviceTitle: "Yeni cihaz: %@",
+        newDeviceBody: "Bu cihaz NotifSync'e bağlanmak istiyor. Onu az önce eşleştirdiysen onayla. Tanımıyorsan reddet: bildirimlerini ve aramalarını görebilir.",
+        newDeviceNotif: "Onaylamak için NotifSync'i aç.",
+        approve: "Onayla", deny: "Reddet",
+        authFailedTitle: "%@ doğrulanamadı",
+        authFailedBody: "Bu cihaz eşleştirdiğin cihaz olduğunu kanıtlayamadı; bağlantı kesildi. Telefonda NotifSync sıfırlandıysa cihazı listeden unutup yeniden ekle.",
+        authTimeoutTitle: "%@ yanıt vermedi",
+        authTimeoutBody: "Telefondaki NotifSync güncel değilse güncelle (Hakkında → Güncellemeleri kontrol et)."
     )
 
     static let en = Strings(
@@ -152,7 +161,15 @@ enum L10n {
         wifiTitle: "Wi‑Fi", wifiRequest: "Get the phone's Wi‑Fi password",
         wifiReceived: "Wi‑Fi received: %@", wifiOpenApp: "Open NotifSync to copy the password.",
         wifiNoRoot: "%@: couldn't read the Wi‑Fi password (no root access)", wifiNotConnected: "%@ isn't connected to Wi‑Fi",
-        wifiNetwork: "Network", wifiPassword: "Password", copy: "Copy", copied: "Copied", wifiOpenNetwork: "Open network"
+        wifiNetwork: "Network", wifiPassword: "Password", copy: "Copy", copied: "Copied", wifiOpenNetwork: "Open network",
+        newDeviceTitle: "New device: %@",
+        newDeviceBody: "This device wants to connect to NotifSync. Approve it if you just paired it. If you don't recognise it, deny: it could see your notifications and calls.",
+        newDeviceNotif: "Open NotifSync to approve it.",
+        approve: "Approve", deny: "Deny",
+        authFailedTitle: "Couldn't verify %@",
+        authFailedBody: "This device couldn't prove it is the one you paired, so it was disconnected. If NotifSync was reset on the phone, forget it in the list and add it again.",
+        authTimeoutTitle: "%@ didn't respond",
+        authTimeoutBody: "If NotifSync on the phone is out of date, update it (About → Check for updates)."
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }

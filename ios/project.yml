@@ -43,6 +43,7 @@ targets:
       - NotifSyncTests
       - path: NotifSync/Framing.swift
       - path: NotifSync/Protocol.swift
+      - path: NotifSync/PeerAuth.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

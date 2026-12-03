@@ -11,10 +11,12 @@
 | Servis  | `7a1e0001-5c3b-4f8e-9d2a-6b1c0e4f9a10` |                                 |                      |
 | `TX`    | `7a1e0002-5c3b-4f8e-9d2a-6b1c0e4f9a10` | notify (peripheral → central)   | şifreli (CCCD dahil) |
 | `RX`    | `7a1e0003-5c3b-4f8e-9d2a-6b1c0e4f9a10` | write, write without response   | şifreli              |
-| `INFO`  | `7a1e0004-5c3b-4f8e-9d2a-6b1c0e4f9a10` | read                            | açık                 |
+| `INFO`  | `7a1e0004-5c3b-4f8e-9d2a-6b1c0e4f9a10` | read                            | şifreli              |
 
 - TX'in CCCD'si şifreli olduğu için ilk abonelikte işletim sistemi **eşleştirme (pairing)** ister.
   Eşleşmemiş cihazlar bildirim okuyamaz ve yazamaz.
+- `INFO` de şifrelidir: cihaz adı eşleşmemiş cihazlara görünmez.
+- Android central, karşı taraf şifreleme istemese bile eşleşmemiş (bonded olmayan) cihaza bağlanmaz.
 - `INFO` içeriği: `{"id":"<deviceId>","name":"<cihaz adı>","platform":"android"}`
 - Reklam: servis UUID'si. Tarama yanıtında (scan response) servis verisi olarak `deviceId`'nin 8 baytı bulunur.
   Android central bunu, hangi tarafın bağlanacağına karar vermek için kullanır.
@@ -30,6 +32,28 @@ Her GATT değeri (notify ya da write) bir çerçevedir. Sayılar big-endian'dır
   `maxFrame` = notify için `MTU - 3`, iOS yazmaları için `maximumWriteValueLength`.
 - `msgId` her mesaj için rastgeledir. Alıcı aynı `msgId`'nin `0..total-1` parçalarını birleştirir.
   60 saniyede tamamlanmayan yarım mesajlar atılır.
+
+## Doğrulama
+
+Bluetooth eşleştirmesi bağlantıyı şifreler, ama bağlanan taraf (central) karşısındaki peripheral'ın gerçek
+cihaz olduğunu bilemez: sahte bir cihaz aynı servisi ve kopyalanmış `deviceId`'yi yayınlayıp şifreleme
+istemeyebilir. Bu yüzden her bağlantıda central, peripheral'dan cihaz çiftine özel bir anahtarı bildiğini
+kanıtlamasını ister. Doğrulama bitene kadar central başka mesaj göndermez ve gelenleri yok sayar.
+
+1. Abonelikten sonra central → `{"type":"auth","src":"<centralId>","data":"<nonce>"}` (16 rastgele bayt, hex).
+2. Peripheral → `{"type":"auth","src":"<serverId>","key":"<centralId>","state":"ok","data":"<kanıt>"}`.
+   Kanıt: `HMAC-SHA256(anahtar, "notifsync-auth-v1|<nonce>|<serverId>|<centralId>")`, küçük harf hex.
+   Bu central için anahtar yoksa `state: "nokey"` ve `data` yok.
+3. Central kanıtı doğrularsa `hello` gönderir ve bağlantı başlar.
+4. İlk eşleşmede (`nokey` ve central'da da anahtar yok) central 32 baytlık rastgele bir anahtar üretir ve
+   `{"type":"pair","src":"<centralId>","data":"<64 hex>"}` gönderir. RX şifreli olduğu için bunu sadece
+   sistem eşleştirmesi yapılmış cihaz yazabilir. iPhone bundan önce kullanıcıya "Yeni cihaz" onayı sorar;
+   Android central'da sistem eşleştirme penceresi bu onayın yerini tutar.
+5. Kanıt yanlışsa ya da central'da anahtar varken peripheral `nokey` derse bağlantı kesilir, kullanıcı
+   uyarılır ve o cihaza 10 dakika bağlanılmaz. Cihaz listeden unutulunca anahtarı da silinir.
+
+Anahtarlar iPhone'da Keychain'de (sadece bu cihaz, ilk kilit açılışından sonra), Android'de uygulamanın
+özel ayarlarında tutulur.
 
 ## Mesajlar (JSON)
 Tüm mesajlarda `v: 1` ve `type` alanı vardır.

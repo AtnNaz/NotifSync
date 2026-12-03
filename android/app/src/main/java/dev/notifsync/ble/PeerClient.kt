@@ -26,6 +26,7 @@ import dev.notifsync.proto.Gatt
 import dev.notifsync.proto.Msg
 import dev.notifsync.proto.MsgType
 import dev.notifsync.proto.Reassembler
+import dev.notifsync.sync.PeerAuth
 import dev.notifsync.sync.SyncEngine
 import org.json.JSONObject
 
@@ -40,6 +41,9 @@ class PeerClient(private val context: Context) {
     private var running = false
     private var scanning = false
     private var conn: Connection? = null
+    /** Doğrulamayı geçemeyen eşler: bir süre yeniden bağlanılmaz (peerId → zaman). */
+    private val blockedUntil = HashMap<String, Long>()
+    private val warned = HashSet<String>()
 
     fun start() = handler.post {
         if (running) return@post
@@ -108,6 +112,7 @@ class PeerClient(private val context: Context) {
         val peerId = data.joinToString("") { "%02x".format(it) }
         // Sadece küçük deviceId bağlanır; diğer taraf bize bağlanmayı bekler.
         if (peerId <= SyncEngine.deviceId) return
+        if ((blockedUntil[peerId] ?: 0) > System.currentTimeMillis()) return
         Log.i(TAG, "eş bulundu: $peerId ${result.device.address}")
         stopScan()
         conn = Connection(result.device, peerId).also { it.connect() }
@@ -146,6 +151,7 @@ class PeerClient(private val context: Context) {
         private var up = false
         private var ended = false
         private var waitingBond = false
+        private var authNonce: String? = null
         private val reassembler = Reassembler()
         private val queue = ArrayDeque<ByteArray>()
         private var busy = false
@@ -207,6 +213,46 @@ class PeerClient(private val context: Context) {
                 handler.postDelayed({ if (waitingBond) teardown() }, 60_000)
                 return
             }
+            if (authNonce != null) return // CCCD yeniden yazıldı; doğrulama zaten sürüyor
+            // Karşı taraf gerçekten eşleştirdiğimiz cihaz mı: ortak anahtarla imzalamasını iste.
+            val nonce = PeerAuth.newNonce()
+            authNonce = nonce
+            send(Msg(type = MsgType.AUTH, src = SyncEngine.deviceId, data = nonce).toBytes())
+            handler.postDelayed({
+                if (!up && !ended) {
+                    Log.w(TAG, "doğrulama yanıtı gelmedi: $peerId")
+                    teardown()
+                }
+            }, 15_000)
+        }
+
+        private fun onAuth(msg: Msg) {
+            val nonce = authNonce ?: return
+            val key = PeerAuth.key(context, peerId)
+            when {
+                msg.state == PeerAuth.OK && key != null && msg.src == peerId &&
+                    PeerAuth.verify(key, nonce, peerId, SyncEngine.deviceId, msg.data) -> {
+                    Log.i(TAG, "eş doğrulandı: $peerId")
+                    goUp()
+                }
+                msg.state == PeerAuth.NO_KEY && key == null -> {
+                    // İlk eşleşme: sistem eşleştirmesi (kullanıcı onayı) yapıldı; ortak anahtarı oluştur.
+                    val newKey = PeerAuth.newKey()
+                    PeerAuth.save(context, peerId, newKey)
+                    send(Msg(type = MsgType.PAIR, src = SyncEngine.deviceId, data = newKey).toBytes())
+                    Log.i(TAG, "eş anahtarı oluşturuldu: $peerId")
+                    goUp()
+                }
+                else -> {
+                    Log.w(TAG, "eş doğrulanamadı: $peerId (${msg.state})")
+                    blockedUntil[peerId] = System.currentTimeMillis() + 10 * 60_000
+                    if (warned.add(peerId)) PeerAuth.showFailure(context, peerId, peerName)
+                    teardown()
+                }
+            }
+        }
+
+        private fun goUp() {
             up = true
             val hello = Msg(
                 type = MsgType.HELLO, src = SyncEngine.deviceId,
@@ -218,8 +264,12 @@ class PeerClient(private val context: Context) {
 
         private fun onFrame(frame: ByteArray) {
             val payload = reassembler.feed(frame) ?: return
-            if (!up) return // eşleşme/doğrulama bitmeden gelen mesajları yok say
             val msg = Msg.parse(payload) ?: return
+            if (!up) {
+                // Eşleşme ve doğrulama bitmeden sadece doğrulama yanıtı işlenir.
+                if (msg.type == MsgType.AUTH) onAuth(msg)
+                return
+            }
             SyncEngine.onMessage(this, peerId, msg)
         }
 

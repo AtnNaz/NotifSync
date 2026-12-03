@@ -27,6 +27,10 @@ enum MsgType {
     static let alarm = "alarm"
     static let wifiReq = "wifireq"
     static let wifi = "wifi"
+    /// Doğrulama: iPhone → Android data = nonce; Android → iPhone data = kanıt, state = ok / nokey.
+    static let auth = "auth"
+    /// İlk eşleşmede ortak anahtar (iPhone → Android, şifreli RX): data = 64 hex.
+    static let pair = "pair"
 }
 
 enum BatteryState {

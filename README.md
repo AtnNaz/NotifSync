@@ -133,6 +133,9 @@ xcodebuild test -project NotifSync.xcodeproj -scheme NotifSync \
 1. Telefon ve tablette NotifSync'i açın, izinleri verin.
 2. Birkaç saniye içinde iki cihaz birbirini bulur ve ikisinde de **eşleştirme isteği** çıkar: onaylayın.
 3. iPhone'da NotifSync'i açın. iPhone her iki Android'i de bulur ve her biri için eşleştirme ister: onaylayın.
+   Ardından NotifSync **Yeni cihaz** onayı sorar: sadece kendi cihazınızsa onaylayın.
+   Sonraki bağlantılarda cihazlar birbirini ortak bir anahtarla doğrular; sahte bir cihaz bildirim
+   okuyamaz, SMS/arama başlatamaz ve iPhone'a sahte bildirim gönderemez (ayrıntı: `docs/protocol.md`).
 4. Android'de **Test bildirimi gönder**'e basın. Bildirim diğer Android'de ve iPhone'da görünmelidir.
 
 ## İki cihaza birlikte kurulum

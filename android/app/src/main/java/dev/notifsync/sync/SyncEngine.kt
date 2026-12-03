@@ -168,6 +168,7 @@ object SyncEngine {
         links.remove(peerId)?.close()
         inFlight.remove(peerId)
         store.forgetPeer(peerId)
+        PeerAuth.forget(appContext, peerId)
         publishStatus()
     }
 

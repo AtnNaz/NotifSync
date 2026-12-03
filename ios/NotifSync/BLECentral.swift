@@ -10,6 +10,12 @@ struct WifiInfo: Equatable {
     var status: String
 }
 
+/// Onay bekleyen yeni Android cihaz.
+struct PendingApproval: Identifiable, Equatable {
+    let id: UUID          // iOS'un çevre birimi kimliği
+    var name: String
+}
+
 /// Arayüzde gösterilen eş durumu.
 struct PeerState: Identifiable, Equatable {
     let id: UUID          // iOS'un çevre birimi kimliği
@@ -28,6 +34,8 @@ final class BLECentral: NSObject, ObservableObject {
     @Published private(set) var state: CBManagerState = .unknown
     /// Telefondan gelen son Wi‑Fi bilgisi (sadece bellekte tutulur).
     @Published var wifi: WifiInfo?
+    /// Kullanıcı onayı bekleyen yeni cihazlar.
+    @Published private(set) var approvals: [PendingApproval] = []
     var started: Bool { central != nil }
 
     private let log = Logger(subsystem: "notifsync", category: "ble")
@@ -37,6 +45,9 @@ final class BLECentral: NSObject, ObservableObject {
     private var pingTimer: Timer?
     private var batteries: [String: Msg] = [:]   // peerId → son pil durumu
     private let defaults = UserDefaults.standard
+    /// Doğrulamayı geçemeyen çevre birimleri: bu zamana kadar yeniden bağlanılmaz.
+    private var blockedUntil: [UUID: Date] = [:]
+    private var warned: Set<String> = []
 
     /// Bir Android bağlantısının durumu.
     private final class Conn {
@@ -48,7 +59,10 @@ final class BLECentral: NSObject, ObservableObject {
         var reassembler = Reassembler()
         var queue: [Data] = []
         var busy = false
+        /// Abone olundu ve karşı taraf ortak anahtarla doğrulandı (ya da kullanıcı onayladı).
         var ready = false
+        /// Doğrulama için gönderilen sayı; doğrulama sürerken dolu.
+        var nonce: String?
         var connectStarted = Date.distantPast
         init(_ p: CBPeripheral) { peripheral = p }
 
@@ -58,6 +72,7 @@ final class BLECentral: NSObject, ObservableObject {
             queue.removeAll()
             busy = false
             ready = false
+            nonce = nil
         }
     }
 
@@ -134,8 +149,12 @@ final class BLECentral: NSObject, ObservableObject {
     func forget(_ id: UUID) {
         if let c = conns.removeValue(forKey: id) {
             central.cancelPeripheralConnection(c.peripheral)
-            if let peerId = c.peerId { Notifier.shared.cancelLeftBehind(peerId: peerId) }
+            if let peerId = c.peerId {
+                Notifier.shared.cancelLeftBehind(peerId: peerId)
+                PeerAuth.delete(peerId: peerId, deviceId: deviceId)
+            }
         }
+        approvals.removeAll { $0.id == id }
         knownIds.removeAll { $0 == id.uuidString }
         names[id.uuidString] = nil
         publish()
@@ -151,7 +170,15 @@ final class BLECentral: NSObject, ObservableObject {
         central.scanForPeripherals(withServices: [GattIDs.service], options: nil)
     }
 
+    private func isBlocked(_ id: UUID) -> Bool {
+        guard let until = blockedUntil[id] else { return false }
+        if until > Date() { return true }
+        blockedUntil[id] = nil
+        return false
+    }
+
     private func connect(_ p: CBPeripheral) {
+        if isBlocked(p.identifier) { return }
         let c = conns[p.identifier] ?? Conn(p)
         conns[p.identifier] = c
         p.delegate = self
@@ -252,6 +279,11 @@ final class BLECentral: NSObject, ObservableObject {
     // MARK: - Alma
 
     private func handle(_ msg: Msg, from c: Conn) {
+        // Doğrulanmamış cihazdan sadece doğrulama yanıtı kabul edilir.
+        guard c.ready else {
+            if msg.type == MsgType.auth { handleAuth(msg, from: c) }
+            return
+        }
         switch msg.type {
         case MsgType.notif:
             if firstTime(msg) {
@@ -297,6 +329,91 @@ final class BLECentral: NSObject, ObservableObject {
         }
     }
 
+    // MARK: - Doğrulama
+
+    /// Abone olunca: Android'den bu sayıyı ortak anahtarla imzalamasını iste.
+    private func startAuth(_ c: Conn) {
+        guard c.nonce == nil else { return }
+        let nonce = PeerAuth.newNonce()
+        c.nonce = nonce
+        send(Msg(type: MsgType.auth, src: deviceId, data: nonce), to: c)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.conns[c.peripheral.identifier] === c, c.nonce == nonce, !c.ready,
+                  !self.approvals.contains(where: { $0.id == c.peripheral.identifier }) else { return }
+            self.log.error("doğrulama yanıtı gelmedi: \(c.peripheral.identifier)")
+            let name = self.names[c.peripheral.identifier.uuidString] ?? "?"
+            let s = self.strings
+            self.block(c, minutes: 1, warn: (String(format: s.authTimeoutTitle, name), s.authTimeoutBody))
+        }
+    }
+
+    private func handleAuth(_ msg: Msg, from c: Conn) {
+        guard let nonce = c.nonce, let peerId = c.peerId else { return }
+        let key = PeerAuth.key(peerId: peerId, deviceId: deviceId)
+        let id = c.peripheral.identifier
+        if msg.state == PeerAuth.ok, let key, msg.src == peerId,
+           PeerAuth.verify(key: key, nonce: nonce, serverId: peerId, centralId: deviceId, proof: msg.data) {
+            log.info("eş doğrulandı: \(peerId, privacy: .public)")
+            becomeReady(c)
+        } else if msg.state == PeerAuth.noKey, key == nil {
+            // İlk kez görülen cihaz: kullanıcı onaylamadan hiçbir şey alınmaz ve gönderilmez.
+            let name = names[id.uuidString] ?? "?"
+            log.info("yeni cihaz onay bekliyor: \(peerId, privacy: .public)")
+            if !approvals.contains(where: { $0.id == id }) {
+                approvals.append(PendingApproval(id: id, name: name))
+                Notifier.shared.showApproval(name: name)
+            }
+        } else {
+            log.error("eş doğrulanamadı: \(peerId, privacy: .public) \(msg.state ?? "-", privacy: .public)")
+            let name = names[id.uuidString] ?? "?"
+            let s = strings
+            block(c, minutes: 10, warn: (String(format: s.authFailedTitle, name), s.authFailedBody))
+        }
+    }
+
+    /// Kullanıcı yeni cihazı onayladı: ortak anahtarı oluştur ve Android'e (şifreli RX ile) gönder.
+    func approve(_ id: UUID) {
+        approvals.removeAll { $0.id == id }
+        guard let c = conns[id], !c.ready, c.nonce != nil, let peerId = c.peerId else { return }
+        let key = PeerAuth.newKey()
+        PeerAuth.save(key, peerId: peerId, deviceId: deviceId)
+        send(Msg(type: MsgType.pair, src: deviceId, data: key), to: c)
+        log.info("eş onaylandı: \(peerId, privacy: .public)")
+        becomeReady(c)
+    }
+
+    func deny(_ id: UUID) {
+        approvals.removeAll { $0.id == id }
+        guard let c = conns[id] else { return }
+        block(c, minutes: 10, warn: nil)
+    }
+
+    private func becomeReady(_ c: Conn) {
+        c.ready = true
+        c.nonce = nil
+        if let peerId = c.peerId { Notifier.shared.cancelLeftBehind(peerId: peerId) }
+        let id = c.peripheral.identifier.uuidString
+        if !knownIds.contains(id) { knownIds = Array((knownIds + [id]).suffix(10)) }
+        sendHello(c)
+        publish()
+    }
+
+    /// Bağlantıyı kes ve bu çevre birimine bir süre yeniden bağlanma.
+    private func block(_ c: Conn, minutes: Double, warn: (String, String)?) {
+        let id = c.peripheral.identifier
+        blockedUntil[id] = Date().addingTimeInterval(minutes * 60)
+        conns[id] = nil
+        knownIds.removeAll { $0 == id.uuidString }
+        approvals.removeAll { $0.id == id }
+        central.cancelPeripheralConnection(c.peripheral)
+        if let warn, warned.insert(c.peerId ?? id.uuidString).inserted {
+            Notifier.shared.showAuthProblem(title: warn.0, body: warn.1, id: c.peerId ?? id.uuidString)
+        }
+        publish()
+    }
+
+    private var strings: Strings { L10n.of(defaults.string(forKey: "language") ?? L10n.systemDefault) }
+
     private func firstTime(_ msg: Msg) -> Bool {
         let k = "\(msg.src ?? "")|\(msg.id ?? "")"
         if seen.contains(k) { return false }
@@ -337,6 +454,7 @@ extension BLECentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        if isBlocked(peripheral.identifier) { return }
         if let c = conns[peripheral.identifier], c.peripheral.state != .disconnected { return }
         let advId = Self.advertisedPeerId(advertisementData)
         if let advId {
@@ -378,6 +496,7 @@ extension BLECentral: CBCentralManagerDelegate {
         guard let c = conns[peripheral.identifier] else { return }
         let wasReady = c.ready
         c.reset()
+        approvals.removeAll { $0.id == peripheral.identifier }
         publish()
         // Bağlıyken koptu: cihaz menzilden çıkmış olabilir. Geri gelmezse "geride kaldı" uyarısı.
         if wasReady, let peerId = c.peerId, central.state == .poweredOn {
@@ -448,13 +567,9 @@ extension BLECentral: CBPeripheralDelegate {
             central.cancelPeripheralConnection(peripheral)
             return
         }
-        guard characteristic.isNotifying else { return }
-        c.ready = true
-        if let peerId = c.peerId { Notifier.shared.cancelLeftBehind(peerId: peerId) }
-        let id = peripheral.identifier.uuidString
-        if !knownIds.contains(id) { knownIds = Array((knownIds + [id]).suffix(10)) }
-        sendHello(c)
-        publish()
+        guard characteristic.isNotifying, !c.ready else { return }
+        // Abonelik tamam (iOS eşleştirmesi yapıldı); şimdi karşı tarafın gerçek cihaz olduğunu doğrula.
+        startAuth(c)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
