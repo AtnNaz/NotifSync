@@ -198,6 +198,15 @@ class PeerClient(private val context: Context) {
         }
 
         private fun onSubscribed() {
+            // Sahte bir cihaz şifreleme istemeyip eşleşmeden abone olmamıza izin verebilir.
+            // Eşleşmemiş (kullanıcının onaylamadığı) cihaza hiçbir şey gönderme, ondan hiçbir şey alma.
+            if (device.bondState != BluetoothDevice.BOND_BONDED) {
+                Log.i(TAG, "eş eşleşmemiş, eşleştirme isteniyor: ${device.address}")
+                waitingBond = true
+                if (device.bondState == BluetoothDevice.BOND_NONE && !device.createBond()) return teardown()
+                handler.postDelayed({ if (waitingBond) teardown() }, 60_000)
+                return
+            }
             up = true
             val hello = Msg(
                 type = MsgType.HELLO, src = SyncEngine.deviceId,
@@ -209,6 +218,7 @@ class PeerClient(private val context: Context) {
 
         private fun onFrame(frame: ByteArray) {
             val payload = reassembler.feed(frame) ?: return
+            if (!up) return // eşleşme/doğrulama bitmeden gelen mesajları yok say
             val msg = Msg.parse(payload) ?: return
             SyncEngine.onMessage(this, peerId, msg)
         }

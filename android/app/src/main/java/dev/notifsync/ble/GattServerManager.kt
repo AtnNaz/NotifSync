@@ -83,7 +83,8 @@ class GattServerManager(private val context: Context) {
         val info = BluetoothGattCharacteristic(
             Gatt.INFO,
             BluetoothGattCharacteristic.PROPERTY_READ,
-            BluetoothGattCharacteristic.PERMISSION_READ,
+            // Cihaz adı eşleşmemiş cihazlara gösterilmez.
+            BluetoothGattCharacteristic.PERMISSION_READ_ENCRYPTED,
         )
         service.addCharacteristic(tx)
         service.addCharacteristic(rx)

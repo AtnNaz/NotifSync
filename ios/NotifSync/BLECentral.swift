@@ -416,7 +416,14 @@ extension BLECentral: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard let c = conns[peripheral.identifier], let value = characteristic.value else { return }
+        guard let c = conns[peripheral.identifier] else { return }
+        if characteristic.uuid == GattIDs.info, let error {
+            // INFO şifreli: eşleştirme reddedildi ya da başarısız oldu.
+            log.error("cihaz bilgisi okunamadı: \(error.localizedDescription)")
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
+        guard let value = characteristic.value else { return }
         if characteristic.uuid == GattIDs.info {
             if let info = try? JSONDecoder().decode(PeerInfo.self, from: value) {
                 c.peerId = info.id
