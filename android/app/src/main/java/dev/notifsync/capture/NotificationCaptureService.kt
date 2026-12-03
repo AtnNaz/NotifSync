@@ -82,12 +82,21 @@ class NotificationCaptureService : NotificationListenerService() {
 
     private val activeAlarms = HashSet<String>()
 
+    /**
+     * Çalan alarm / sayaç: tam ekran bildirim. Saat uygulamaları türü (category) her zaman koymuyor
+     * (ör. LineageOS saati sayaçta koymuyor), bu yüzden paket ve kanal adına da bakılır.
+     */
     private fun isFiringAlarm(sbn: StatusBarNotification): Boolean {
         val n = sbn.notification
-        return sbn.packageName != packageName && n.category == Notification.CATEGORY_ALARM && n.fullScreenIntent != null
+        if (sbn.packageName == packageName || n.fullScreenIntent == null) return false
+        if (n.category == Notification.CATEGORY_CALL) return false
+        return n.category == Notification.CATEGORY_ALARM ||
+            sbn.packageName in CLOCK_PACKAGES ||
+            ALARM_CHANNEL.containsMatchIn(n.channelId.orEmpty())
     }
 
     private fun sendAlarm(sbn: StatusBarNotification, state: String) {
+        android.util.Log.i("NotifCapture", "alarm iletiliyor: $state (${sbn.packageName})")
         val extras = sbn.notification.extras
         SyncEngine.broadcastLive(
             Msg(
@@ -154,6 +163,11 @@ class NotificationCaptureService : NotificationListenerService() {
     companion object {
         private const val MAX_TEXT = 1000
         private val SYSTEM_PACKAGES = setOf("android", "com.android.systemui", "com.huawei.systemmanager")
+        private val CLOCK_PACKAGES = setOf(
+            "com.android.deskclock", "com.google.android.deskclock", "com.sec.android.app.clockpackage",
+            "com.huawei.deskclock", "com.android.alarmclock", "com.oneplus.deskclock", "com.coloros.alarmclock",
+        )
+        private val ALARM_CHANNEL = Regex("alarm|timer", RegexOption.IGNORE_CASE)
         private val SKIPPED_CATEGORIES = setOf(
             Notification.CATEGORY_TRANSPORT,
             Notification.CATEGORY_SERVICE,
