@@ -3,8 +3,10 @@
 #  - Sayaç (version.properties) bir kez artar.
 #  - Android: imzalı APK, adb ile bağlı tüm Android cihazlara kurulur.
 #  - iPhone: aynı Wi-Fi'da ya da kabloyla bağlıysa kurulur.
-# Kullanım: scripts/deploy.sh
+#  - Değişiklikler "<sürüm>: <mesaj>" olarak commit'lenir, v<sürüm> etiketiyle push'lanır.
+# Kullanım: scripts/deploy.sh "Bu sürümde ne değişti"
 set -euo pipefail
+MSG=${1:-Derleme}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
@@ -24,8 +26,9 @@ done
 # iPhone aynı numarayı kullanır (sayacı tekrar artırmaz).
 NOTIFSYNC_SAME_BUILD=1 ios/install.sh || echo "iPhone: kurulamadı (kilitli ya da bağlı değil)." >&2
 
-# Her derleme GitHub'a gider. Değişiklik yoksa sadece sürüm sayacı commit'lenir.
+# Her sürüm GitHub'a gider: commit + v<sürüm> etiketi.
 git add -A
-git commit -q -m "Derleme $VERSION" || true
-git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -q
-echo "GitHub'a gönderildi: $VERSION"
+git commit -q -m "$VERSION: $MSG"
+git tag -a "v$VERSION" -m "NotifSync $VERSION: $MSG"
+git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -q origin HEAD "v$VERSION"
+echo "GitHub'a gönderildi: v$VERSION"

@@ -9,7 +9,8 @@ plugins {
 val versionFile = rootProject.file("../version.properties")
 fun versionPart(name: String): Int =
     Regex("""(?m)^$name=(\d+)""").find(versionFile.readText())!!.groupValues[1].toInt()
-val producesApk = gradle.startParameter.taskNames.any { task ->
+// -PnoBump: mevcut numarayla derle (scripts/release.sh test edilmiş sürümü yeniden üretirken kullanır).
+val producesApk = !project.hasProperty("noBump") && gradle.startParameter.taskNames.any { task ->
     listOf("assemble", "install", "bundle").any { task.contains(it, ignoreCase = true) }
 }
 val appBuild: Int = versionPart("build").let { current ->

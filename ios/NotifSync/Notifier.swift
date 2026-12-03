@@ -91,6 +91,35 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: Self.identifier(src: src, key: key), content: content, trigger: nil))
     }
 
+    // MARK: Geride kaldı
+
+    private static let leftBehindDelay: TimeInterval = 90
+    private static func leftBehindId(_ peerId: String) -> String { "left|\(peerId)" }
+
+    /// Bağlantı koptu: cihaz 90 sn içinde geri gelmezse uyar. Zamanlı bildirim, uygulama uyusa da çıkar.
+    func scheduleLeftBehind(peerId: String, name: String?) {
+        guard UserDefaults.standard.object(forKey: "leftBehind") as? Bool ?? true else { return }
+        let s = strings
+        let content = UNMutableNotificationContent()
+        content.title = String(format: s.leftBehindTitle, name ?? s.androidDevice)
+        content.body = s.leftBehindBody
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Self.leftBehindDelay, repeats: false)
+        center.add(UNNotificationRequest(identifier: Self.leftBehindId(peerId), content: content, trigger: trigger))
+    }
+
+    /// Cihaz geri bağlandı: bekleyen uyarıyı iptal et.
+    func cancelLeftBehind(peerId: String) {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.leftBehindId(peerId)])
+    }
+
+    func cancelAllLeftBehind() {
+        center.getPendingNotificationRequests { requests in
+            let ids = requests.map(\.identifier).filter { $0.hasPrefix("left|") }
+            self.center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
+    }
+
     /// Başka cihazdan "pil azaldı" / "şarj doldu".
     func showBattery(_ msg: Msg) {
         guard let src = msg.src else { return }

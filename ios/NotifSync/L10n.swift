@@ -18,6 +18,7 @@ struct Strings {
     let unknownCaller, relayCalls, relayCallsHint: String
     let missedCall, callBack, reply, send, replyPlaceholder, sendFailed: String
     let batteryLow, batteryFull, ring: String
+    let leftBehind, leftBehindHint, leftBehindTitle, leftBehindBody: String
 
     func bluetoothState(_ state: CBManagerState) -> String {
         switch state {
@@ -72,7 +73,11 @@ enum L10n {
         relayCallsHint: "Android telefona gelen arama burada çalar. Kabul edersen arama telefonda hoparlörden açılır.",
         missedCall: "Cevapsız arama", callBack: "Geri ara (telefondan)", reply: "Cevapla", send: "Gönder",
         replyPlaceholder: "Mesaj", sendFailed: "Gönderilemedi: Android telefon bağlı değil.",
-        batteryLow: "%@: pil azaldı (%%%d)", batteryFull: "%@: şarj doldu", ring: "Çaldır"
+        batteryLow: "%@: pil azaldı (%%%d)", batteryFull: "%@: şarj doldu", ring: "Çaldır",
+        leftBehind: "Geride kalma uyarısı",
+        leftBehindHint: "Android cihazla bağlantı 1,5 dakikadan uzun koparsa uyarır; telefonu bir yerde unutmuş olabilirsin.",
+        leftBehindTitle: "%@ geride kaldı",
+        leftBehindBody: "Bluetooth menzilinden çıktı. Yanına almayı unutma."
     )
 
     static let en = Strings(
@@ -113,7 +118,11 @@ enum L10n {
         relayCallsHint: "Calls to your Android phone ring here. If you answer, the call opens on the phone's speaker.",
         missedCall: "Missed call", callBack: "Call back (from phone)", reply: "Reply", send: "Send",
         replyPlaceholder: "Message", sendFailed: "Couldn't send: the Android phone isn't connected.",
-        batteryLow: "%@: battery low (%d%%)", batteryFull: "%@: fully charged", ring: "Ring"
+        batteryLow: "%@: battery low (%d%%)", batteryFull: "%@: fully charged", ring: "Ring",
+        leftBehind: "Left-behind alert",
+        leftBehindHint: "Alerts you if the Android device stays disconnected for over 1.5 minutes; you may have left it somewhere.",
+        leftBehindTitle: "%@ left behind",
+        leftBehindBody: "It's out of Bluetooth range. Don't forget to take it with you."
     )
 
     static func of(_ language: String) -> Strings { language == "en" ? en : tr }

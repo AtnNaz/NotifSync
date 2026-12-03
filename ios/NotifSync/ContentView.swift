@@ -5,6 +5,7 @@ struct ContentView: View {
     @ObservedObject var history: History
     @AppStorage("syncDismiss") private var syncDismiss = false
     @AppStorage("relayCalls") private var relayCalls = true
+    @AppStorage("leftBehind") private var leftBehind = true
     @AppStorage("deviceName") private var deviceName = ""
     @AppStorage("language") private var language = L10n.systemDefault
 
@@ -57,6 +58,12 @@ struct ContentView: View {
                         VStack(alignment: .leading) {
                             Text(s.relayCalls)
                             Text(s.relayCallsHint).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $leftBehind) {
+                        VStack(alignment: .leading) {
+                            Text(s.leftBehind)
+                            Text(s.leftBehindHint).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $syncDismiss) {

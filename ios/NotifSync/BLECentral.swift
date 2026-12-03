@@ -122,7 +122,10 @@ final class BLECentral: NSObject, ObservableObject {
     }
 
     func forget(_ id: UUID) {
-        if let c = conns.removeValue(forKey: id) { central.cancelPeripheralConnection(c.peripheral) }
+        if let c = conns.removeValue(forKey: id) {
+            central.cancelPeripheralConnection(c.peripheral)
+            if let peerId = c.peerId { Notifier.shared.cancelLeftBehind(peerId: peerId) }
+        }
         knownIds.removeAll { $0 == id.uuidString }
         names[id.uuidString] = nil
         publish()
@@ -278,6 +281,7 @@ extension BLECentral: CBCentralManagerDelegate {
             reconnectKnown()
         } else {
             conns.values.forEach { $0.reset() }
+            Notifier.shared.cancelAllLeftBehind() // Bluetooth kapatıldı: cihaz geride kalmış sayılmaz
             publish()
         }
     }
@@ -323,8 +327,13 @@ extension BLECentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         log.info("ayrıldı: \(peripheral.identifier)")
         guard let c = conns[peripheral.identifier] else { return }
+        let wasReady = c.ready
         c.reset()
         publish()
+        // Bağlıyken koptu: cihaz menzilden çıkmış olabilir. Geri gelmezse "geride kaldı" uyarısı.
+        if wasReady, let peerId = c.peerId, central.state == .poweredOn {
+            Notifier.shared.scheduleLeftBehind(peerId: peerId, name: names[peripheral.identifier.uuidString])
+        }
         central.connect(peripheral, options: nil)
     }
 }
@@ -385,6 +394,7 @@ extension BLECentral: CBPeripheralDelegate {
         }
         guard characteristic.isNotifying else { return }
         c.ready = true
+        if let peerId = c.peerId { Notifier.shared.cancelLeftBehind(peerId: peerId) }
         let id = peripheral.identifier.uuidString
         if !knownIds.contains(id) { knownIds = Array((knownIds + [id]).suffix(10)) }
         sendHello(c)
