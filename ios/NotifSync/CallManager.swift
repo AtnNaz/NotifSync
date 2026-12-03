@@ -53,7 +53,8 @@ final class CallManager: NSObject, CXProviderDelegate {
             calls[id] = call
             provider.reportNewIncomingCall(with: call.uuid, update: update) { [weak self] error in
                 if let error {
-                    self?.log.error("arama gösterilemedi: \(error.localizedDescription)")
+                    let ns = error as NSError
+                    self?.log.error("arama gösterilemedi: \(ns.domain, privacy: .public) \(ns.code) \(String(describing: ns.userInfo), privacy: .public)")
                     self?.calls[id] = nil
                 }
             }
@@ -91,7 +92,8 @@ final class CallManager: NSObject, CXProviderDelegate {
         calls[id] = call
         provider.reportNewIncomingCall(with: call.uuid, update: update) { [weak self] error in
             if let error {
-                self?.log.error("alarm gösterilemedi: \(error.localizedDescription)")
+                let ns = error as NSError
+                self?.log.error("alarm gösterilemedi: \(ns.domain, privacy: .public) \(ns.code) \(String(describing: ns.userInfo), privacy: .public)")
                 self?.calls[id] = nil
                 Notifier.shared.handleAlarm(msg) // yedek: bildirim
             }
