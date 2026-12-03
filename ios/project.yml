@@ -33,7 +33,7 @@ targets:
         CFBundleLocalizations: [en, tr]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [bluetooth-central]
+        UIBackgroundModes: [bluetooth-central, voip]
         NSBluetoothAlwaysUsageDescription: "Android cihazlarınızdan gelen bildirimleri almak için Bluetooth kullanılır."
   NotifSyncTests:
     type: bundle.unit-test
