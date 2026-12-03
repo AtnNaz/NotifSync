@@ -67,6 +67,8 @@ object CallCommand {
     const val REJECT = "reject"
     /** Cevapsız aramayı geri ara: text = numara. */
     const val DIAL = "dial"
+    /** Telefonda çalan alarmı/sayacı sustur: key = alarm bildiriminin anahtarı. */
+    const val STOP_ALARM = "stopalarm"
 }
 
 /** Kablodaki tek mesaj tipi; kullanılmayan alanlar null kalır ve JSON'a yazılmaz. */

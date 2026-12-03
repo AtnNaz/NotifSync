@@ -275,7 +275,7 @@ final class BLECentral: NSObject, ObservableObject {
             }
         case MsgType.alarm:
             if firstTime(msg), UserDefaults.standard.object(forKey: "relayAlarms") as? Bool ?? true {
-                Notifier.shared.handleAlarm(msg)
+                CallManager.shared.handleAlarm(msg)
             }
         case MsgType.smsResult:
             let who = msg.key.flatMap { smsNames.removeValue(forKey: $0) } ?? msg.title ?? ""

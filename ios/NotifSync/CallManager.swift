@@ -18,6 +18,7 @@ final class CallManager: NSObject, CXProviderDelegate {
         let uuid: UUID
         let src: String
         let key: String
+        var isAlarm = false
     }
 
     private var calls: [String: Active] = [:]   // "src|key" → arama
@@ -65,6 +66,39 @@ final class CallManager: NSObject, CXProviderDelegate {
         }
     }
 
+    /// Telefonda çalan alarm / sayaç: iPhone'da arama ekranıyla zil sesiyle çalar (bildirim sesi tek sefer çalar).
+    /// Kabul et → telefondaki alarm da susar. Reddet → sadece iPhone susar.
+    /// - Returns: arama ekranı gösterildiyse true.
+    @discardableResult
+    func handleAlarm(_ msg: Msg) -> Bool {
+        guard let src = msg.src, let key = msg.key else { return false }
+        let id = "alarm|\(src)|\(key)"
+        if msg.state == "stop" {
+            end(id, reason: .remoteEnded)
+            return true
+        }
+        guard calls[id] == nil else { return true }
+        let update = CXCallUpdate()
+        let title = [msg.srcName, msg.title ?? msg.appName].compactMap { $0 }.joined(separator: ": ")
+        update.localizedCallerName = "⏰ \(title)"
+        update.remoteHandle = CXHandle(type: .generic, value: "⏰ \(title)")
+        update.hasVideo = false
+        update.supportsHolding = false
+        update.supportsDTMF = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        let call = Active(uuid: UUID(), src: src, key: key, isAlarm: true)
+        calls[id] = call
+        provider.reportNewIncomingCall(with: call.uuid, update: update) { [weak self] error in
+            if let error {
+                self?.log.error("alarm gösterilemedi: \(error.localizedDescription)")
+                self?.calls[id] = nil
+                Notifier.shared.handleAlarm(msg) // yedek: bildirim
+            }
+        }
+        return true
+    }
+
     private func makeUpdate(_ msg: Msg) -> CXCallUpdate {
         let update = CXCallUpdate()
         let name = msg.title.flatMap { $0.isEmpty ? nil : $0 }
@@ -101,8 +135,8 @@ final class CallManager: NSObject, CXProviderDelegate {
             action.fail()
             return
         }
-        log.info("arama kabul edildi")
-        sendAction?(call.src, call.key, CallCommand.answer)
+        log.info(call.isAlarm ? "alarm susturuldu" : "arama kabul edildi")
+        sendAction?(call.src, call.key, call.isAlarm ? CallCommand.stopAlarm : CallCommand.answer)
         action.fulfill()
         // Konuşma Android telefonda; iPhone'daki arama ekranını kapat.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -112,8 +146,11 @@ final class CallManager: NSObject, CXProviderDelegate {
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         if let (id, call) = find(action.callUUID) {
-            log.info("arama reddedildi")
-            sendAction?(call.src, call.key, CallCommand.reject)
+            // Alarmda "Reddet" sadece iPhone'u susturur; aramada telefondaki aramayı reddeder.
+            if !call.isAlarm {
+                log.info("arama reddedildi")
+                sendAction?(call.src, call.key, CallCommand.reject)
+            }
             calls[id] = nil
         }
         action.fulfill()

@@ -49,6 +49,7 @@ enum CallCommand {
     static let answer = "answer"
     static let reject = "reject"
     static let dial = "dial"
+    static let stopAlarm = "stopalarm"
 }
 
 /// Kablodaki mesaj. Boş alanlar JSON'a yazılmaz.

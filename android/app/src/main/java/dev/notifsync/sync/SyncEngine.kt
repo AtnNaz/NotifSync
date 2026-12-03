@@ -61,6 +61,10 @@ object SyncEngine {
     @Volatile
     var replyLocal: ((key: String, text: String) -> Boolean)? = null
 
+    /** Bu cihazda çalan alarmı/sayacı saat uygulamasının "Durdur/Kapat" düğmesiyle susturur. */
+    @Volatile
+    var stopLocalAlarm: ((key: String) -> Boolean)? = null
+
     private lateinit var appContext: Context
 
     private val links = HashMap<String, Link>()
@@ -251,7 +255,13 @@ object SyncEngine {
                 if (firstTime(msg) && prefs.relayCalls) CallAlert.onCall(appContext, msg)
             }
             MsgType.CALL_ACTION -> {
-                if (firstTime(msg)) CallRelay.onAction(msg)
+                if (!firstTime(msg)) return@post
+                if (msg.action == CallCommand.STOP_ALARM) {
+                    val ok = msg.key?.let { stopLocalAlarm?.invoke(it) } ?: false
+                    Log.i(TAG, if (ok) "alarm uzaktan susturuldu" else "alarm susturulamadı")
+                } else {
+                    CallRelay.onAction(msg)
+                }
             }
             MsgType.ACK -> {
                 val id = msg.id ?: return@post

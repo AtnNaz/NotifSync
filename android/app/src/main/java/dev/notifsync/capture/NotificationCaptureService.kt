@@ -29,6 +29,7 @@ class NotificationCaptureService : NotificationListenerService() {
         SyncEngine.cancelLocal = { key -> runCatching { cancelNotification(key) } }
         SyncEngine.activeNotifications = { runCatching { activeNotifications.toList() }.getOrDefault(emptyList()) }
         SyncEngine.replyLocal = { key, text -> reply(key, text) }
+        SyncEngine.stopLocalAlarm = { key -> stopAlarm(key) }
         BleSyncService.start(this)
     }
 
@@ -36,6 +37,18 @@ class NotificationCaptureService : NotificationListenerService() {
         SyncEngine.cancelLocal = null
         SyncEngine.activeNotifications = null
         SyncEngine.replyLocal = null
+        SyncEngine.stopLocalAlarm = null
+    }
+
+    /** Saat uygulamasının çalan alarm/sayaç bildirimindeki "Durdur" / "Kapat" düğmesine basar. */
+    private fun stopAlarm(key: String): Boolean {
+        val sbn = runCatching { activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
+        val words = listOf("durdur", "kapat", "sustur", "stop", "dismiss", "beenden", "arrêter", "detener")
+        val action = sbn.notification.actions?.firstOrNull { a ->
+            val t = a.title?.toString()?.lowercase() ?: return@firstOrNull false
+            words.any { t.contains(it) }
+        } ?: return false
+        return runCatching { action.actionIntent.send() }.isSuccess
     }
 
     /** Bildirimin satır içi cevap düğmesi (RemoteInput); SMS, WhatsApp, Telegram vb. */
